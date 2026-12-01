@@ -9,7 +9,7 @@ test('API verifies payments, enforces capacity, retries email safely, and delive
   const objects = new Map(), messages = [], checkouts = [];
   let version = 0, paymentComplete = false, rejectNextOwnerEmail = false;
   globalThis.netlifyBlobsContext = Buffer.from(JSON.stringify({ siteID: 'test-site', token: 'test-token', edgeURL: 'https://blobs.test', uncachedEdgeURL: 'https://blobs.test' })).toString('base64');
-  Object.assign(process.env, { CONTEXT: 'test', STRIPE_SECRET_KEY: 'sk_test_fake', RESEND_API_KEY: 're_fake', BOOKING_FROM_EMAIL: 'bookings@example.com', BOOKING_OWNER_EMAIL: 'owner@example.com', SITE_ORIGIN: 'https://noble.test' });
+  Object.assign(process.env, { CONTEXT: 'test', ROYAL_CLUB_ENABLED: 'true', STRIPE_SECRET_KEY: 'sk_test_fake', RESEND_API_KEY: 're_fake', BOOKING_FROM_EMAIL: 'bookings@example.com', BOOKING_OWNER_EMAIL: 'owner@example.com', SITE_ORIGIN: 'https://noble.test' });
   globalThis.fetch = async (url, options = {}) => {
     const parsed = new URL(url), method = (options.method || 'GET').toUpperCase();
     if (parsed.hostname === 'blobs.test') {
@@ -46,7 +46,7 @@ test('API verifies payments, enforces capacity, retries email safely, and delive
     assert.equal((await call('/membership/checkout', { email: 'test@example.com' })).status, 200);
     assert.equal(checkouts[0].get('line_items[0][price_data][unit_amount]'), '1695');
     assert.equal(checkouts[0].get('line_items[0][price_data][recurring][interval]'), 'year');
-    assert.deepEqual((await call('/session')).body, { signedIn: false, membershipActive: false });
+    assert.deepEqual((await call('/session')).body, { royalClubEnabled: true, signedIn: false, membershipActive: false });
     const date = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
     const input = { vehicles: [{ packageId: 2, vehicleType: 0, model: 'Toyota Camry', addons: {} }], location: 'shop', date, slotId: catalog.slots(date)[0].id, contact: { fullName: 'Customer', phone: '6135550123', email: 'test@example.com' }, cancellationAccepted: true, membershipActive: true, idempotencyKey: 'first-booking-12345' };
     const first = await call('/bookings', input);
@@ -75,6 +75,16 @@ test('API verifies payments, enforces capacity, retries email safely, and delive
     const remaining = await availability(input.vehicles);
     assert.ok(!hasSlot(remaining));
     assert.ok(!hasSlot(remaining, nextSlotId));
+    delete process.env.ROYAL_CLUB_ENABLED;
+    delete process.env.STRIPE_SECRET_KEY;
+    assert.deepEqual((await call('/session')).body, { royalClubEnabled: false, signedIn: false, membershipActive: false });
+    assert.equal((await call('/membership/checkout', { email: 'test@example.com' })).status, 503);
+    const guest = await call('/bookings', { ...input, slotId: catalog.slots(date)[2].id, idempotencyKey: 'guest-booking-no-payment' });
+    assert.equal(guest.status, 200);
+    assert.equal(guest.body.total, 289);
+    assert.equal(guest.body.membershipActive, false);
+    assert.match(messages.at(-1).subject, /New booking/);
+    assert.equal(messages.at(-1).reply_to, input.contact.email);
     const q = await call('/quotes', { ...input.contact, vehicleType: 'Sedan', year: '2020', make: 'Toyota', model: 'Camry', colour: 'Black', condition: 'Swirls', location: 'mobile', address: '123 Main Street, Ottawa', date, time: '15:00', notes: 'Call first', idempotencyKey: 'quote-request-12345' });
     assert.equal(q.status, 200);
     assert.match(messages.at(-1).text, /Paint concerns: Swirls/);

@@ -25,12 +25,12 @@ try {
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  let payload, paid = false;
+  let payload, paid = false, royalClubEnabled = true;
   await page.route('**/api/**', async route => {
     const pathname = new URL(route.request().url()).pathname;
     const input = route.request().method() === 'POST' ? route.request().postDataJSON() : {};
     let body = {};
-    if (pathname === '/api/session') body = { signedIn: paid, membershipActive: paid };
+    if (pathname === '/api/session') body = { royalClubEnabled, signedIn: paid, membershipActive: paid };
     if (pathname === '/api/availability') {
       const [year, month] = input.month.split('-').map(Number);
       const date = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
@@ -95,12 +95,17 @@ try {
   assert.ok(!payload.vehicles);
 
   // Custom time survives navigation and is submitted as a request.
+  royalClubEnabled = false;
   await page.reload(); await choosePackage(0); await fill('model', 'Honda Civic'); await next();
   await page.locator('[name="location"][value="shop"]').check(); await next();
   await page.locator('[data-action="date"]:not(:disabled)').last().click();
   await fill('customTime', '14:15'); await next();
   await fill('fullName', 'Custom Customer'); await fill('phone', '6135550123'); await fill('email', 'custom@example.com'); await next();
-  await click('skip-club'); await click('skip-addons');
+  await expect(page.locator('h1')).toHaveText('A little extra care?');
+  await expect(page.locator('.step-meta')).toContainText('STEP 6 OF 7');
+  await click('back');
+  await expect(page.locator('h1')).toHaveText('A few final details.');
+  await next(); await click('skip-addons');
   await page.locator('[name="agreed"]').check(); await next();
   await expect(page.locator('h1')).toHaveText(/time request was sent/);
   assert.equal(payload.customTime, '14:15');

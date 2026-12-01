@@ -8,14 +8,13 @@ The integrated page is `booking.html`, using `booking/embed.html` to isolate boo
 
 1. Use this directory as the Netlify project base directory. Install with `npm ci`. The supplied config runs `npm run build`, publishes `dist/` and bundles server functions. A static drag-and-drop upload alone will not install the backend.
 2. Add the following Netlify environment variables with Functions scope. See `.env.example`:
-   - `STRIPE_SECRET_KEY`: first a Stripe test key, then a live key when ready.
    - `RESEND_API_KEY`: email service API key.
    - `BOOKING_FROM_EMAIL`: a sender on a domain verified in Resend.
    - `BOOKING_OWNER_EMAIL`: `almasrirame444@gmail.com` (confirmed recipient).
-   - `SITE_ORIGIN`: canonical HTTPS origin, e.g. `https://nobledetailing.ca`.
 3. Redeploy so Functions receive the variables. Netlify Blobs supplies persistent private storage. Data stores are separated by deploy context, keeping local/preview activity away from production.
-4. Complete a Stripe test membership purchase. Return to the original booking tab and select **Check membership payment**. Verify a CAD $16.95 annual subscription charge and that discounts only apply after payment. The server retrieves payment and current subscription status directly from Stripe; this verification flow does not require a webhook. Stripe manages annual renewals. Manage cancellations/refunds in Stripe.
-5. Submit a test booking and paint correction quote. Verify owner inbox receipt, including spam, and Resend delivery logs. The interface requires email-provider acceptance before reporting success. Then switch to the Stripe live key and redeploy. Cancel test subscriptions in Stripe.
+4. Submit a test booking and paint correction quote in a deploy preview with Resend configured. Verify the owner inbox and Resend delivery logs. The interface requires email-provider acceptance before reporting success.
+
+Royal Club checkout is disabled by default. To re-enable it, set `ROYAL_CLUB_ENABLED=true`, `STRIPE_SECRET_KEY`, and `SITE_ORIGIN=https://noble-detailing.ca` in Netlify Functions and redeploy. Test with a Stripe test key first. Complete a CAD $16.95 test purchase and use **Check membership payment** to verify that the discount applies after payment. Stripe manages annual renewals, cancellations and refunds.
 
 No live email or payment was tested from this workspace: credentials were not supplied. The frontend uses `demo: false`. Missing integrations produce an error and the business phone number instead of a simulated confirmation. Never put secret keys in `booking/config.js`. The build copies only public files; secrets, functions, dependencies and tests stay out of `dist/`.
 

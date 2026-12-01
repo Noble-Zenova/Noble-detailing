@@ -47,6 +47,7 @@ const state = {
     date: "",
     slot: null,
     membership: false,
+    royalClubEnabled: config.demo === true,
     signedIn: false,
     agreed: false,
     screen: "",
@@ -134,13 +135,15 @@ const choice = (
 const title = (heading, sub) =>
     `<h1 tabindex="-1">${heading}</h1><p class="muted">${sub}</p>`;
 
+const clubStep = stepNames.indexOf("Royal Club") + 1;
+const stepCount = () => stepNames.length - Number(!state.royalClubEnabled);
+
 function progress(compact = false) {
-    return `<ol class="progress ${compact ? "compact" : ""}" aria-label="Booking progress">${stepNames
-        .map(
-            (name, i) =>
-                `<li class="${i < state.step ? "on" : ""}" ${i + 1 === state.step ? 'aria-current="step"' : ""} aria-label="${esc(name)}">
-      ${compact ? "" : `<span data-number="0${i + 1}">0${i + 1} &nbsp;${esc(name)}</span>`}</li>`,
-        )
+    const steps = stepNames.map((name, i) => ({ name, step: i + 1 }))
+        .filter(({ step }) => state.royalClubEnabled || step !== clubStep);
+    return `<ol class="progress ${compact ? "compact" : ""}" style="--step-count:${steps.length}" aria-label="Booking progress">${steps
+        .map(({ name, step }, i) => `<li class="${step <= state.step ? "on" : ""}" ${step === state.step ? 'aria-current="step"' : ""} aria-label="${esc(name)}">
+      ${compact ? "" : `<span data-number="0${i + 1}">0${i + 1} &nbsp;${esc(name)}</span>`}</li>`)
         .join("")}</ol>`;
 }
 function packagePage() {
@@ -155,7 +158,7 @@ function packagePage() {
           id === 4
               ? '<p class="gold-text">Personalised quote</p>'
               : `<dl class="prices">${state.membership ? "" : `<div><dt>REGULAR</dt><dd>${money(regular)}</dd></div>`}
-        <div class="gold-text"><dt>ROYAL CLUB</dt><dd>${money(member)}</dd></div></dl>
+        ${state.royalClubEnabled ? `<div class="gold-text"><dt>ROYAL CLUB</dt><dd>${money(member)}</dd></div>` : ""}</dl>
       <p class="muted">CAD · before HST</p>`
       }<details open><summary>What’s included</summary>${ticks(features)}</details>
       <button class="btn" type="button" data-action="package" data-value="${id}" aria-pressed="${selected}">${id === 4 ? "Request a quote" : "Book now →"}</button>
@@ -163,11 +166,11 @@ function packagePage() {
         })
         .join("");
     return `<div class="wide"><div class="intro">
-    <div><p class="eyebrow">BOOK YOUR DETAIL · STEP 1 OF 8${state.car ? " · VEHICLE " + (state.car + 1) : ""}</p>
+    <div><p class="eyebrow">BOOK YOUR DETAIL · STEP 1 OF ${stepCount()}${state.car ? " · VEHICLE " + (state.car + 1) : ""}</p>
       <h1 tabindex="-1">${state.membership ? "Your Royal Club prices." : "A cleaner car. A few taps away."}</h1>
       <p class="subtitle">Mobile or in-shop · Kanata &amp; Ottawa</p></div>
-    <aside class="gold-card"><img src="assets/crown-teaser.svg" alt=""><h2>$15/year. Save $30 on every detail.</h2>
-      <p class="muted">${state.membership ? "Royal Club active · Your savings apply automatically." : "Already a member? Log in for your price."}</p></aside>
+    ${state.royalClubEnabled ? `<aside class="gold-card"><img src="assets/crown-teaser.svg" alt=""><h2>$15/year. Save $30 on every detail.</h2>
+      <p class="muted">${state.membership ? "Royal Club active · Your savings apply automatically." : "Already a member? Log in for your price."}</p></aside>` : ""}
     </div>${progress()}${config.demo ? '<p class="notice">Demo mode · Sample availability. No booking, payment, or message will be sent.</p>' : ""}
     <div class="cards">${cards}</div>
     <p id="status" role="status" class="notice error">${esc(state.error)}</p><div class="wide-footer"><div><p>${paymentNote}</p><p class="muted">Kid-safe, low-scent products · Rain or shine · Prices in CAD, before HST</p></div>
@@ -192,7 +195,7 @@ function panel(body, foot = "", withProgress = true) {
     <div class="panel-content">${
         withProgress
             ? `<div class="step-meta">
-      <button class="link" type="button" data-action="back" aria-label="Previous step">←</button><p class="eyebrow">STEP ${state.step} OF 8</p>
+      <button class="link" type="button" data-action="back" aria-label="Previous step">←</button><p class="eyebrow">STEP ${state.step - Number(!state.royalClubEnabled && state.step > clubStep)} OF ${stepCount()}</p>
       </div>${progress(true)}`
             : ""
     }${body}<p id="status" role="status" class="notice error">${esc(state.error)}</p></div>${foot}</form></section></div>`;
@@ -516,7 +519,7 @@ function loginPage() {
 function render(focus = false) {
     const start = state.step === 1 && !state.screen;
     header.innerHTML = start
-        ? `<a class="link muted home" href="${esc(url(config.websiteUrl, "/"))}">← Back to website</a>${state.signedIn && config.accountUrl ? link("My account", config.accountUrl) : btn(state.membership ? "Royal Club active" : "Member log in", "login")}`
+        ? `<a class="link muted home" href="${esc(url(config.websiteUrl, "/"))}">← Back to website</a>${state.royalClubEnabled ? (state.signedIn && config.accountUrl ? link("My account", config.accountUrl) : btn(state.membership ? "Royal Club active" : "Member log in", "login")) : ""}`
         : `<span class="muted region">Kanata &amp; Ottawa</span>${config.helpUrl ? link("Need help?", config.helpUrl, "_top") : btn("Need help?", "help")}`;
     const pages = [
         null,
@@ -865,7 +868,7 @@ booking.addEventListener("submit", async (event) => {
         ) {
             return error("Enter a valid name and phone number.");
         }
-        return go(state.membership ? 7 : 6);
+        return go(!state.royalClubEnabled || state.membership ? 7 : 6);
     }
     if (state.step === 7) return finishAddons();
     if (state.step === 8) return submitBooking();
@@ -976,7 +979,7 @@ document.addEventListener("click", async (event) => {
             }
             if (state.screen === "payment") return returnToOffer();
             return go(
-                state.step === 7 && state.membership ? 5 : state.step - 1,
+                state.step === 7 && (!state.royalClubEnabled || state.membership) ? 5 : state.step - 1,
             );
         case "edit":
             state.car = 0;
@@ -1073,7 +1076,10 @@ if (!config.demo) {
     booking.setAttribute("aria-busy", "true");
     render();
     api("/session")
-        .then(setMembership)
+        .then((result) => {
+            state.royalClubEnabled = result.royalClubEnabled === true;
+            setMembership(result);
+        })
         .catch(() => {})
         .finally(() => {
             state.busy = false;

@@ -303,14 +303,18 @@ export default async function handler(request, context) {
             fail("Invalid request.");
         const ip = context.ip || "unknown";
         await rateLimit("api:" + ip, 120, 60);
-        let session = await getSession(request);
+        const royalClubEnabled = process.env.ROYAL_CLUB_ENABLED === "true";
+        let session = royalClubEnabled ? await getSession(request) : null;
         if (path === "/session" && request.method === "GET") {
             await refreshCheckout(session);
             return json({
+                royalClubEnabled,
                 signedIn: !!session?.verified,
                 membershipActive: await memberActive(session),
             });
         }
+        if (!royalClubEnabled && (path.startsWith("/session/") || path.startsWith("/membership/")))
+            fail("Royal Club is temporarily unavailable. You can still book as a guest.", 503);
         if (path === "/session/code") {
             const address = email(input.email);
             await rateLimit("code:" + ip, 5, 600);
