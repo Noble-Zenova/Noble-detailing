@@ -900,7 +900,11 @@ async function openPayment() {
             checkout.close();
             throw cause;
         }
-    }, "Secure checkout couldn’t be opened. Please try again or continue as a guest.");
+    }, (cause) =>
+        // Show the server's own reason (rate limit, signed-in email, already active) instead of hiding it.
+        cause?.status >= 400 && cause.status < 500 && cause.message
+            ? cause.message
+            : "Secure checkout couldn’t be opened. Please try again or continue as a guest.");
 }
 async function verifyPayment() {
     await withRequest(async () => {
