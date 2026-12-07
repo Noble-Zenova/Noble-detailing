@@ -13,11 +13,9 @@ const stepNames = [
     "Add-ons",
     "Confirm",
 ];
-const { packages, vehicles, extras, sizeFee, extraMax, slotCapacity } = window.NOBLE_CATALOG;
+const { packages, vehicles, extras, sizeFee, extraMax, slotCapacity, mobileServiceAvailable } = window.NOBLE_CATALOG;
 const shop = "138 Wescar Lane, Unit 2, Kanata";
-const directions =
-    "https://www.google.com/maps/search/?api=1&query=" +
-    encodeURIComponent(shop);
+const directions = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(shop);
 const paymentNote = "No card needed. Pay after your detail.";
 const policy =
     "Cancel or reschedule at least 24 hours before. Same-day cancellation or no-show: $50.";
@@ -116,7 +114,7 @@ const appointment = () => prettyDate(state.date) + " · " + state.slot.label;
 const btn = (label, action, gold = false, value = "") =>
     `<button class="btn${gold ? " gold" : ""}" type="button" data-action="${action}" data-value="${esc(value)}">${esc(label)}</button>`;
 const link = (label, href, target = "") =>
-    `<a class="btn" href="${esc(url(href, "#"))}"${target ? ` target="${esc(target)}"` : ""}>${esc(label)}</a>`;
+    `<a class="btn" href="${esc(url(href, "#"))}"${target ? ` target="${esc(target)}" rel="noopener noreferrer"` : ""}>${esc(label)}</a>`;
 const ticks = (values) =>
     `<ul class="ticks">${values.map((value) => `<li>${esc(value)}</li>`).join("")}</ul>`;
 const field = (label, name, value = "", placeholder = "", options = "") =>
@@ -246,7 +244,8 @@ function locationPage() {
             mobile,
             "We come to you",
             "At your home or workplace",
-            "+$29 mobile fee",
+            mobileServiceAvailable() ? "+$29 mobile fee" : "Unavailable until April 15, 2027 · severe weather",
+            !mobileServiceAvailable(),
         ) +
         choice(
             "location",
@@ -262,7 +261,7 @@ function locationPage() {
     if (!mobile)
         return panel(
             title("See you at the shop.", "A premium detail. No mobile fee.") +
-                locationOptions +
+                (!mobileServiceAvailable() ? '<p class="notice">Mobile service is unavailable until April 15, 2027 due to severe weather. We recommend booking at our shop.</p>' : "") + locationOptions +
                 `<div class="box stack"><p class="muted">KANATA</p><h2>138 Wescar Lane</h2><p>Unit 2</p>
       <p class="muted">3 min from Tanger Outlets<br>8 min from Canadian Tire Centre</p>${link("Get directions ↗", directions)}</div>
       <p class="muted">Standard arrivals daily · 9:30 AM–6:00 PM</p>`,
@@ -271,6 +270,7 @@ function locationPage() {
     const a = state.address;
     return panel(
         title("Your place or ours?", "Mobile selected. Where should we come?") +
+            (!mobileServiceAvailable() ? '<p class="notice">Mobile service is unavailable until April 15, 2027 due to severe weather. Please choose our shop.</p>' : "") +
             locationOptions +
             field(
                 "Service address *",
@@ -854,6 +854,9 @@ booking.addEventListener("submit", async (event) => {
     }
     if (
         state.step === 3 &&
+        state.location === "mobile" && !mobileServiceAvailable()
+    ) return error("Mobile service is unavailable until April 15, 2027 due to severe weather. Please choose our shop.");
+    if (
         state.location === "mobile" &&
         (!state.address.street?.trim() || !state.address.city?.trim())
     )
@@ -892,7 +895,11 @@ async function openPayment() {
                 throw new Error("Invalid checkout URL");
             checkout.location.replace(checkoutUrl);
             state.paymentStarted = true;
-            render();
+                if (value === "mobile" && !mobileServiceAvailable()) {
+                    state.location = "shop";
+                    error("Mobile service is unavailable until April 15, 2027 due to severe weather. We recommend booking at our shop.");
+                }
+                render();
         } catch (cause) {
             checkout.close();
             throw cause;

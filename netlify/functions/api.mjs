@@ -266,6 +266,13 @@ async function submit(kind, input, session) {
             undefined,
             record.data.contact.email,
         );
+        if (kind === "booking")
+            await sendMail(
+                `${record.data.slot.custom ? "Booking request received" : "Booking confirmed"} · ${record.reference}`,
+                `Hello ${record.data.contact.fullName},\n\n${record.data.slot.custom ? "We received your requested arrival time and will contact you to confirm it." : "Your detailing appointment is confirmed."}\n\n${describe(record)}\n\nQuestions? Reply to this email or call +1 (613) 879-9461.\n\nNoble Detailing`,
+                "customer-" + id,
+                record.data.contact.email,
+            );
         record.notified = true;
         await records.setJSON(id, record);
     }

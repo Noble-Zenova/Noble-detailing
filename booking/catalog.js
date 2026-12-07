@@ -5,8 +5,8 @@ const NobleCatalog = (() => {
   const packages = [
     ['Deep Interior Detail', 'A fresh start for your cabin.', 189, 159, ['Full interior vacuum, including seats and crevices', 'Steam cleaning of interior surfaces', 'Fabric shampoo and extraction', 'Dashboard, console and door panel cleaning', 'Interior windows and mirrors', 'Interior finishing and final inspection']],
     ['Interior Rescue & Gloss Wash', 'Deep interior care with a clean, glossy exterior.', 229, 199, ['Everything in Deep Interior Detail', 'Exterior foam and gentle hand wash', 'Wheels and tires cleaned', 'Tire dressing for a fresh finish', 'Exterior glass cleaned', 'Hand drying and final inspection']],
-    ['Noble Royal Full Package', 'Our signature full interior and exterior treatment.', 289, 259, ['Full interior vacuum, steam cleaning and shampoo', 'Dashboard, console, door panels and interior glass', 'Full exterior hand wash, wheels and tires', 'Clay treatment to remove bonded contamination', 'Protective wax finish', 'Premium-quality products throughout', '1-week guarantee']],
-    ['Ceramic Coating', 'Long-lasting gloss and protection.', 329, 299, ['Thorough exterior wash and paint preparation', 'Ceramic coating application', 'Hydrophobic finish that repels water', 'Added gloss and easier maintenance', 'Final coating inspection', 'Boat pricing starts at +$599, depending on size']],
+    ['Noble Royal Full Package', 'Our signature full interior and exterior treatment.', 239, 239, ['Full interior vacuum, steam cleaning and shampoo', 'Dashboard, console, door panels and interior glass', 'Full exterior hand wash, wheels and tires', 'Clay treatment to remove bonded contamination', 'Protective wax finish', 'Premium-quality products throughout', '1-week guarantee']],
+    ['Ceramic Coating', 'Triple foam bath and CarPro CQuartz UK 3.0 ceramic coating.', 299, 299, ['Triple foam bath', 'Decon wash with iron remover', 'Clay bar treatment', 'CarPro CQuartz UK 3.0 ceramic coating', 'Lasts 3–5 years', '3-year warranty from Noble Detailing', 'Hydrophobic finish that repels water']],
     ['Paint Correction', 'A personalised plan for your paintwork.', null, null, ['Assessment of swirls, scratches and fading', 'Correction plan tailored to paint condition', 'Machine correction suited to your vehicle', 'Gloss refinement and final inspection', 'Personalised quote before work begins']],
     ['Mobile Tire Swap (on-rim)', 'Seasonal change at your driveway.', 69, 49, ['Swap your mounted seasonal wheels', 'Wheel torque check', 'Tire pressure check and adjustment', 'Final safety check', 'Mobile service at your address']],
   ];
@@ -45,6 +45,7 @@ const NobleCatalog = (() => {
     return { lines, total: lines.reduce((sum, [, amount]) => sum + amount, 0) };
   }
   const slotCapacity = 2;
+  const mobileServiceAvailable = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()) >= '2027-04-15';
   const arrivalTimes = ['0930', '1200', '1400', '1600', '1800'];
   function slots(date) {
     return arrivalTimes.map(arrival => {
@@ -53,7 +54,7 @@ const NobleCatalog = (() => {
       return { id: date + 'T' + time, time, label: `${hour % 12 || 12}:${arrival.slice(2)} ${hour >= 12 ? 'PM' : 'AM'}` };
     });
   }
-  return { packages, vehicles, extras, sizeFee, extraMax, price, slots, slotCapacity };
+  return { packages, vehicles, extras, sizeFee, extraMax, price, slots, slotCapacity, mobileServiceAvailable };
 })();
 if (typeof module !== 'undefined') module.exports = NobleCatalog;
 else window.NOBLE_CATALOG = NobleCatalog;

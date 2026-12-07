@@ -42,6 +42,7 @@ export function cars(input) {
 }
 export function location(input, selectedCars) {
   if (!['shop', 'mobile'].includes(input.location)) fail('Choose shop or mobile service.');
+  if (input.location === 'mobile' && !catalog.mobileServiceAvailable()) fail('Mobile service is unavailable until April 15, 2027 due to severe weather. Please choose our shop.');
   if (selectedCars.some(item => item.packageId === 5) && input.location !== 'mobile') fail('Tire swaps require mobile service.');
   if (input.location === 'shop') return { location: 'shop', address: shop };
   const a = input.address || {};
