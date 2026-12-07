@@ -52,7 +52,7 @@ test('API verifies payments, enforces capacity, retries email safely, and delive
     const first = await call('/bookings', input);
     assert.equal(first.status, 200);
     assert.equal(first.body.membershipActive, false);
-    assert.equal(first.body.total, 289);
+    assert.equal(first.body.total, 239);
     assert.equal(messages[0].to[0], 'owner@example.com');
     const availability = vehicles => call('/availability', { month: date.slice(0, 7), vehicles });
     const hasSlot = (result, slotId = input.slotId) => result.body.dates[date].some(slot => slot.id === slotId);
@@ -63,14 +63,17 @@ test('API verifies payments, enforces capacity, retries email safely, and delive
     paymentComplete = true;
     assert.equal((await call('/session')).body.membershipActive, true);
     const member = await call('/bookings', { ...input, idempotencyKey: 'second-booking-12345' });
-    assert.equal(member.body.total, 259);
+    assert.equal(member.body.total, 239);
     assert.equal(member.body.membershipActive, true);
     rejectNextOwnerEmail = true;
     const thirdPayload = { ...input, vehicles: [...input.vehicles, ...input.vehicles], slotId: nextSlotId, idempotencyKey: 'third-booking-12345' };
     assert.equal((await call('/bookings', thirdPayload)).status, 503);
     assert.equal((await call('/bookings', thirdPayload)).status, 200);
     assert.equal((await call('/bookings', thirdPayload)).status, 200);
-    assert.equal(messages.length, 3);
+    // Each booking emails the owner and then the customer.
+    assert.equal(messages.length, 6);
+    assert.equal(messages[1].to[0], input.contact.email);
+    assert.match(messages[1].subject, /Booking confirmed/);
     assert.equal((await call('/bookings', { ...input, idempotencyKey: 'fourth-booking-12345' })).status, 409);
     const remaining = await availability(input.vehicles);
     assert.ok(!hasSlot(remaining));
@@ -81,10 +84,12 @@ test('API verifies payments, enforces capacity, retries email safely, and delive
     assert.equal((await call('/membership/checkout', { email: 'test@example.com' })).status, 503);
     const guest = await call('/bookings', { ...input, slotId: catalog.slots(date)[2].id, idempotencyKey: 'guest-booking-no-payment' });
     assert.equal(guest.status, 200);
-    assert.equal(guest.body.total, 289);
+    assert.equal(guest.body.total, 239);
     assert.equal(guest.body.membershipActive, false);
-    assert.match(messages.at(-1).subject, /New booking/);
-    assert.equal(messages.at(-1).reply_to, input.contact.email);
+    assert.match(messages.at(-2).subject, /New booking/);
+    assert.equal(messages.at(-2).reply_to, input.contact.email);
+    assert.equal(messages.at(-1).to[0], input.contact.email);
+    assert.match(messages.at(-1).subject, /Booking confirmed/);
     const q = await call('/quotes', { ...input.contact, vehicleType: 'Sedan', year: '2020', make: 'Toyota', model: 'Camry', colour: 'Black', condition: 'Swirls', location: 'mobile', address: '123 Main Street, Ottawa', date, time: '15:00', notes: 'Call first', idempotencyKey: 'quote-request-12345' });
     assert.equal(q.status, 200);
     assert.match(messages.at(-1).text, /Paint concerns: Swirls/);

@@ -26,6 +26,8 @@ const benefits = [
     "No mobile fee on 2+ cars",
     "Free air freshener every visit",
 ];
+// Client-requested "was" prices, shown struck through on package cards (display only).
+const wasPrices = { 2: 289, 3: 699 };
 const newCar = () => ({ packageId: 2, vehicleType: 0, model: "", addons: {} });
 const today = new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/Toronto",
@@ -155,7 +157,7 @@ function packagePage() {
       ${
           id === 4
               ? '<p class="gold-text">Personalised quote</p>'
-              : `<dl class="prices">${state.membership ? "" : `<div><dt>REGULAR</dt><dd>${money(regular)}</dd></div>`}
+              : `<dl class="prices">${state.membership ? "" : `<div><dt>REGULAR</dt><dd>${wasPrices[id] ? `<s class="was">${money(wasPrices[id])}</s> ` : ""}${money(regular)}</dd></div>`}
         ${state.royalClubEnabled ? `<div class="gold-text"><dt>ROYAL CLUB</dt><dd>${money(member)}</dd></div>` : ""}</dl>
       <p class="muted">CAD · before HST</p>`
       }<details open><summary>What’s included</summary>${ticks(features)}</details>
@@ -263,7 +265,7 @@ function locationPage() {
             title("See you at the shop.", "A premium detail. No mobile fee.") +
                 (!mobileServiceAvailable() ? '<p class="notice">Mobile service is unavailable until April 15, 2027 due to severe weather. We recommend booking at our shop.</p>' : "") + locationOptions +
                 `<div class="box stack"><p class="muted">KANATA</p><h2>138 Wescar Lane</h2><p>Unit 2</p>
-      <p class="muted">3 min from Tanger Outlets<br>8 min from Canadian Tire Centre</p>${link("Get directions ↗", directions)}</div>
+      <p class="muted">3 min from Tanger Outlets<br>8 min from Canadian Tire Centre</p>${link("Get directions ↗", directions, "_blank")}</div>
       <p class="muted">Standard arrivals daily · 9:30 AM–6:00 PM</p>`,
             footer(),
         );
@@ -491,7 +493,7 @@ function confirmedPage() {
           .join("")}</dl></div>
     <h2>${esc(appointment())}</h2>
     <p>${r.pending ? "Requested service location:" : state.location === "mobile" ? "We’re coming to you at:" : "Your Kanata shop appointment:"}<br>${esc(serviceAddress())}</p>
-    ${state.location === "mobile" ? '<p class="muted">Please make space in the driveway and remove valuables.</p>' : link("Get directions ↗", directions)}
+    ${state.location === "mobile" ? '<p class="muted">Please make space in the driveway and remove valuables.</p>' : link("Get directions ↗", directions, "_blank")}
     <p class="muted">${config.demo ? "No appointment was reserved and no email or text was sent." : "Your booking reference is " + esc(r.reference) + "."}</p>
     ${url(r.calendarUrl) ? link("Add to calendar", r.calendarUrl) : config.demo ? btn("Add sample to calendar", "calendar", true) : ""}
     ${manage ? link("Reschedule or cancel", manage) : ""}
@@ -1068,7 +1070,7 @@ document.addEventListener("click", async (event) => {
             const dialog = document.createElement("dialog");
             dialog.className = "dialog";
             dialog.innerHTML = `<form method="dialog" class="stack"><h2>Need help?</h2><p>Our shop is at ${shop}.</p>
-        ${link("Get directions ↗", directions)}<button class="btn gold">Back to booking</button></form>`;
+        ${link("Get directions ↗", directions, "_blank")}<button class="btn gold">Back to booking</button></form>`;
             document.body.append(dialog);
             dialog.addEventListener("close", () => dialog.remove(), {
                 once: true,

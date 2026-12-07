@@ -8,14 +8,14 @@ const customer = { fullName: 'Test Customer', phone: '6135550123', email: 'test@
 const request = () => ({ vehicles: [vehicle()], location: 'shop', date, slotId: catalog.slots(date)[0].id, contact: customer, cancellationAccepted: true });
 
 test('ceramic pricing covers every size at regular and member rates', () => {
-  for (const [vehicleType, regular, member] of [[0, 329, 299], [1, 428, 398], [2, 388, 358], [3, 428, 398], [4, 388, 358], [5, 928, 898]]) {
+  for (const [vehicleType, regular, member] of [[0, 299, 299], [1, 398, 398], [2, 358, 358], [3, 398, 398], [4, 358, 358], [5, 898, 898]]) {
     assert.equal(catalog.price([vehicle({ packageId: 3, vehicleType })], 'shop', false).total, regular);
     assert.equal(catalog.price([vehicle({ packageId: 3, vehicleType })], 'shop', true).total, member);
   }
 });
 test('multi-car discounts and individual add-ons combine with membership savings', () => {
   const result = catalog.price([vehicle({ addons: { 10: 2 } }), vehicle({ packageId: 0, addons: { 12: 1 } })], 'mobile', true);
-  assert.equal(result.total, 259 + 159 + 78 + 49 - 40);
+  assert.equal(result.total, 239 + 159 + 78 + 49 - 40);
   assert.equal(result.lines.filter(([name]) => name.includes('multi-car discount')).length, 2);
   assert.ok(!result.lines.some(([name]) => name === 'Mobile service fee'));
 });

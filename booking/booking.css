@@ -58,6 +58,7 @@ button:disabled { cursor:default; }
 .prices > div { min-width:88px; }
 .prices dt { font-size:9px; font-weight:700; }
 .prices dd { font-size:22px; font-weight:700; }
+.prices .was { font-size:15px; font-weight:500; opacity:.55; margin-right:4px; }
 .card details { padding:14px 0 10px; border-top:1px solid var(--border); }
 summary { cursor:pointer; font-size:12px; list-style:none; }
 summary::-webkit-details-marker { display:none; }
