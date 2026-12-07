@@ -54,12 +54,26 @@ async function stripe(path, data, key) {
         body: data ? new URLSearchParams(data) : undefined,
         signal: AbortSignal.timeout(12000),
     });
-    if (!response.ok)
+    const result = await response.json();
+    if (!response.ok) {
+        const error = result?.error || {};
+        // Keep Stripe diagnostics useful without ever logging credentials or customer data.
+        console.error(
+            "Stripe API rejected checkout request:",
+            JSON.stringify({
+                status: response.status,
+                type: error.type,
+                code: error.code,
+                param: error.param,
+                requestId: response.headers.get("request-id"),
+            }),
+        );
         fail(
             "Secure payment service is unavailable. Try again or continue as a guest.",
             503,
         );
-    return response.json();
+    }
+    return result;
 }
 async function sendMail(subject, message, key, recipient, replyTo) {
     const response = await fetch("https://api.resend.com/emails", {
