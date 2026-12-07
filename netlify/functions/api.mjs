@@ -441,7 +441,6 @@ export default async function handler(request, context) {
                     success_url: site + "/booking/payment-return.html",
                     cancel_url:
                         site + "/booking/payment-return.html?cancelled=1",
-                    "payment_method_types[0]": "card",
                     "line_items[0][price_data][currency]": "cad",
                     "line_items[0][price_data][unit_amount]": "1695",
                     "line_items[0][price_data][recurring][interval]": "year",
