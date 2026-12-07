@@ -895,11 +895,7 @@ async function openPayment() {
                 throw new Error("Invalid checkout URL");
             checkout.location.replace(checkoutUrl);
             state.paymentStarted = true;
-                if (value === "mobile" && !mobileServiceAvailable()) {
-                    state.location = "shop";
-                    error("Mobile service is unavailable until April 15, 2027 due to severe weather. We recommend booking at our shop.");
-                }
-                render();
+            render();
         } catch (cause) {
             checkout.close();
             throw cause;
