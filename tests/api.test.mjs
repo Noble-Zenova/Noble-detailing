@@ -27,6 +27,8 @@ test('API verifies payments, enforces capacity, retries email safely, and delive
       }
       if (parsed.pathname.includes('/checkout/sessions/')) return Response.json({ status: paymentComplete ? 'complete' : 'open', payment_status: paymentComplete ? 'paid' : 'unpaid', amount_total: 1695, currency: 'cad', customer_email: 'test@example.com', subscription: 'sub_test' });
       if (parsed.pathname.includes('/subscriptions/')) return Response.json({ status: 'active' });
+      if (parsed.pathname === '/v1/customers') return Response.json({ data: paymentComplete && parsed.searchParams.get('email') === 'test@example.com' ? [{ id: 'cus_test' }] : [] });
+      if (parsed.pathname === '/v1/subscriptions') return Response.json({ data: [{ id: 'sub_test', items: { data: [{ price: { unit_amount: 1695, currency: 'cad', recurring: { interval: 'year' } } }] } }] });
     }
     if (parsed.hostname === 'api.resend.com') {
       const body = JSON.parse(options.body);
@@ -43,10 +45,20 @@ test('API verifies payments, enforces capacity, retries email safely, and delive
       if (response.headers.has('set-cookie')) cookie = response.headers.get('set-cookie').split(';')[0];
       return { status: response.status, body: await response.json() };
     };
+    // Joining requires a verified sign-in, so the payment is tied to that email.
+    assert.equal((await call('/membership/checkout', { email: 'test@example.com' })).status, 401);
+    const signIn = async () => {
+      assert.equal((await call('/session/code', { email: 'test@example.com' })).status, 200);
+      const code = messages.at(-1).text.match(/code is (\d{6})/)[1];
+      return call('/session/verify', { email: 'test@example.com', code });
+    };
+    assert.deepEqual((await signIn()).body, { signedIn: true, membershipActive: false });
+    messages.length = 0;
     assert.equal((await call('/membership/checkout', { email: 'test@example.com' })).status, 200);
+    assert.equal(checkouts[0].get('customer_email'), 'test@example.com');
     assert.equal(checkouts[0].get('line_items[0][price_data][unit_amount]'), '1695');
     assert.equal(checkouts[0].get('line_items[0][price_data][recurring][interval]'), 'year');
-    assert.deepEqual((await call('/session')).body, { royalClubEnabled: true, signedIn: false, membershipActive: false });
+    assert.deepEqual((await call('/session')).body, { royalClubEnabled: true, signedIn: true, membershipActive: false });
     const date = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
     const input = { vehicles: [{ packageId: 2, vehicleType: 0, model: 'Toyota Camry', addons: {} }], location: 'shop', date, slotId: catalog.slots(date)[0].id, contact: { fullName: 'Customer', phone: '6135550123', email: 'test@example.com' }, cancellationAccepted: true, membershipActive: true, idempotencyKey: 'first-booking-12345' };
     const first = await call('/bookings', input);
@@ -65,6 +77,11 @@ test('API verifies payments, enforces capacity, retries email safely, and delive
     const member = await call('/bookings', { ...input, idempotencyKey: 'second-booking-12345' });
     assert.equal(member.body.total, 239);
     assert.equal(member.body.membershipActive, true);
+    // Paid in another tab or device: a fresh sign-in still finds the membership in Stripe.
+    for (const key of objects.keys()) if (key.includes('members')) objects.delete(key);
+    cookie = '';
+    assert.deepEqual((await signIn()).body, { signedIn: true, membershipActive: true });
+    messages.pop(); // drop the sign-in code email
     rejectNextOwnerEmail = true;
     const thirdPayload = { ...input, vehicles: [...input.vehicles, ...input.vehicles], slotId: nextSlotId, idempotencyKey: 'third-booking-12345' };
     assert.equal((await call('/bookings', thirdPayload)).status, 503);

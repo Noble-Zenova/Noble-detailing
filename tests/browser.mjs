@@ -25,12 +25,14 @@ try {
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  let payload, paid = false, royalClubEnabled = true;
+  let payload, paid = false, signedIn = false, royalClubEnabled = true;
   await page.route('**/api/**', async route => {
     const pathname = new URL(route.request().url()).pathname;
     const input = route.request().method() === 'POST' ? route.request().postDataJSON() : {};
     let body = {};
-    if (pathname === '/api/session') body = { royalClubEnabled, signedIn: paid, membershipActive: paid };
+    if (pathname === '/api/session') body = { royalClubEnabled, signedIn, membershipActive: signedIn && paid };
+    if (pathname === '/api/session/code') body = { sent: true };
+    if (pathname === '/api/session/verify') { signedIn = true; body = { signedIn, membershipActive: paid }; }
     if (pathname === '/api/availability') {
       const [year, month] = input.month.split('-').map(Number);
       const date = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
@@ -61,6 +63,11 @@ try {
   await click('slot'); await next();
   await fill('fullName', 'Test Customer'); await fill('phone', '6135550123'); await fill('email', 'test@example.com'); await next();
   await click('join');
+  // Joining asks for sign-in first, prefilled with the contact email.
+  await expect(page.locator('[name="loginEmail"]')).toHaveValue('test@example.com');
+  await page.locator('#step-form button[type="submit"]').click();
+  await fill('code', '123456'); await page.locator('#step-form button[type="submit"]').click();
+  await expect(page.locator('[data-action="pay"]')).toBeVisible();
   const popupPromise = page.waitForEvent('popup');
   await click('pay');
   const popup = await popupPromise; await popup.waitForURL('**/payment-return.html'); await popup.close();

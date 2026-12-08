@@ -507,7 +507,9 @@ function loginPage() {
     return panel(
         title(
             "Your next detail,<br>even easier.",
-            "Sign in to apply your Royal Club benefits.",
+            state.joining
+                ? "Sign in first so Royal Club is saved to your email and your discount applies on every booking."
+                : "Sign in to apply your Royal Club benefits.",
         ) +
             `${config.googleSignInUrl && !config.demo ? link("Continue with Google", config.googleSignInUrl) + '<p class="muted">or use a one-time email code</p>' : ""}
       ${field("Email address", "loginEmail", state.loginEmail, "you@example.com", 'type="email" required autocomplete="email"')}
@@ -828,6 +830,13 @@ async function login() {
         setMembership(result);
         state.code = "";
         state.codeSent = false;
+        if (state.joining) {
+            state.joining = false;
+            // Member pricing is only given to bookings made with the signed-in email.
+            state.contact.email = state.loginEmail.trim();
+            if (state.membership) return go(7);
+            return returnToOffer("payment");
+        }
         state.screen = "";
         go(state.step);
     }, "Sign-in could not be completed. Check your details or return to booking.");
@@ -889,9 +898,7 @@ async function openPayment() {
     checkout.opener = null;
     await withRequest(async () => {
         try {
-            const result = await api("/membership/checkout", {
-                email: state.contact.email,
-            });
+            const result = await api("/membership/checkout", {});
             const checkoutUrl = url(result.checkoutUrl);
             if (!checkoutUrl || !checkoutUrl.startsWith("https://"))
                 throw new Error("Invalid checkout URL");
@@ -1039,9 +1046,14 @@ document.addEventListener("click", async (event) => {
         case "login":
             return returnToOffer("login");
         case "close-login":
+            state.joining = false;
             return returnToOffer();
         case "join":
-            return returnToOffer("payment");
+            if (state.signedIn || config.demo) return returnToOffer("payment");
+            // Sign in before paying, so the membership is tied to a verified email.
+            state.joining = true;
+            state.loginEmail ||= state.contact.email || "";
+            return returnToOffer("login");
         case "offer":
             return returnToOffer();
         case "pay":
@@ -1080,6 +1092,15 @@ document.addEventListener("click", async (event) => {
     }
 });
 render();
+// When the customer comes back from the checkout tab, pick up the paid membership automatically.
+window.addEventListener("focus", async () => {
+    if (config.demo || !state.paymentStarted || state.screen !== "payment" || state.busy)
+        return;
+    try {
+        setMembership(await api("/session"));
+        if (state.membership) go(7);
+    } catch {}
+});
 if (!config.demo) {
     state.busy = true;
     booking.setAttribute("aria-busy", "true");

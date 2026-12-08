@@ -124,17 +124,51 @@ async function getSession(request) {
     const data = id ? await store("sessions").get(id, { type: "json" }) : null;
     return data && data.expires > Date.now() ? { id, ...data } : null;
 }
+const CLUB_AMOUNT = 1695;
+// Find an active Royal Club subscription paid with this email, in any tab or on any device.
+async function findSubscription(address) {
+    const customers = await stripe(
+        "/customers?" + new URLSearchParams({ email: address, limit: "10" }),
+    );
+    for (const customer of customers.data || []) {
+        const subs = await stripe(
+            "/subscriptions?" +
+                new URLSearchParams({
+                    customer: customer.id,
+                    status: "active",
+                    limit: "10",
+                }),
+        );
+        const club = subs.data?.find((sub) =>
+            sub.items?.data?.some(
+                (item) =>
+                    item.price?.unit_amount === CLUB_AMOUNT &&
+                    item.price?.currency === "cad" &&
+                    item.price?.recurring?.interval === "year",
+            ),
+        );
+        if (club) return club.id;
+    }
+    return null;
+}
 async function memberActive(session) {
     if (!session?.verified || !session?.email) return false;
-    const membership = await store("members").get(hash(session.email), {
-        type: "json",
-    });
-    if (!membership) return false;
+    const members = store("members"),
+        key = hash(session.email);
+    const membership = await members.get(key, { type: "json" });
     // Never trust browser flags. Recheck subscription status at booking time too.
-    const sub = await stripe(
-        "/subscriptions/" + encodeURIComponent(membership.subscription),
-    );
-    return sub.status === "active";
+    if (membership) {
+        const sub = await stripe(
+            "/subscriptions/" + encodeURIComponent(membership.subscription),
+        );
+        if (sub.status === "active") return true;
+    }
+    // The email is verified, so a payment made under it belongs to this member
+    // even if checkout finished in another tab, browser or device.
+    const subscription = await findSubscription(session.email);
+    if (!subscription) return false;
+    await members.setJSON(key, { subscription });
+    return true;
 }
 async function refreshCheckout(session) {
     if (!session?.checkoutId) return;
@@ -398,33 +432,22 @@ export default async function handler(request, context) {
         }
         if (path === "/membership/checkout") {
             await rateLimit("checkout:" + ip, 8, 3600);
-            const address = email(input.email);
-            // Checkout itself verifies payment ownership. It does not authenticate existing membership.
-            if (session && session.email !== address)
-                fail(
-                    "Use your signed-in email, or sign in to a different account.",
-                );
+            // Members sign in first, so the payment is tied to a verified email
+            // and the discount follows them to any later visit or device.
+            if (!session?.verified)
+                fail("Sign in with your email before joining Royal Club.", 401);
+            const address = session.email;
             if (await memberActive(session))
                 fail(
                     "Your membership is already active. Check membership payment to continue.",
                 );
-            let token;
-            if (!session) {
-                const created = await newSession(address);
-                session = created.session;
-                token = created.token;
-            }
             if (session.checkoutId) {
                 const existing = await stripe(
                     "/checkout/sessions/" +
                         encodeURIComponent(session.checkoutId),
                 );
                 if (existing.status === "open")
-                    return json(
-                        { checkoutUrl: existing.url },
-                        200,
-                        token ? { "Set-Cookie": cookie(token) } : {},
-                    );
+                    return json({ checkoutUrl: existing.url });
                 if (existing.status === "complete") {
                     await refreshCheckout(session);
                     fail(
@@ -456,11 +479,7 @@ export default async function handler(request, context) {
                 expires: session.expires,
                 checkoutId: checkout.id,
             });
-            return json(
-                { checkoutUrl: checkout.url },
-                200,
-                token ? { "Set-Cookie": cookie(token) } : {},
-            );
+            return json({ checkoutUrl: checkout.url });
         }
         if (path === "/availability") {
             if (!/^\d{4}-\d{2}$/.test(input.month || ""))
