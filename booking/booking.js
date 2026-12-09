@@ -1320,7 +1320,7 @@ function managePage() {
             "",
             false,
         );
-    const deadline = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto", weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(v.changeDeadline));
+    const deadline = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto", weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(v.changeDeadline)).replace(/\.$/, "");
     const [cells, first] = calendarCells();
     return panel(
         title("Reschedule or cancel.", `Free changes until ${esc(deadline)}.`) +

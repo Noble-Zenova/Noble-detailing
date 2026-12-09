@@ -134,6 +134,8 @@ export function paymentText(record) {
             : p.status === "refunded"
               ? `Refunded: ${money(p.amount)} including HST.`
               : `Online payment pending: ${money(p.amount)} including HST.`;
+    if (record.status === "cancelled" && p.method !== "pay")
+        return p.method === "card" ? "Cancelled. Nothing was charged to the card on file." : "Cancelled. Nothing is owed.";
     if (p.method === "card")
         return p.status === "card_saved"
             ? "Card on file. Charged after the detail (plus HST). The $50 same-day cancellation or no-show fee may be charged to this card."
