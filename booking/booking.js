@@ -16,14 +16,19 @@ const stepNames = [
 const { packages, vehicles, extras, sizeFee, extraMax, slotCapacity, mobileServiceAvailable } = window.NOBLE_CATALOG;
 const shop = "138 Wescar Lane, Unit 2, Kanata";
 const directions = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(shop);
-const paymentNote = "No card needed. Pay after your detail.";
+const PHONE = "+1 (613) 879-9461";
+// Online payment (pay now or card on file) is on when the server says so.
+const paymentNote = () =>
+    state.paymentsEnabled
+        ? "Pay online or save a card at the end. Secure checkout by Stripe."
+        : "No card needed. Pay after your detail.";
 const policy =
     "Cancel or reschedule at least 24 hours before. Same-day cancellation or no-show: $50.";
 const benefits = [
-    "$30 off every detailing package",
+    "$30 off Deep Interior and Interior Rescue packages",
     "$20 off tire swaps",
     "Priority evening & weekend booking",
-    "No mobile fee on 2+ cars",
+    "No mobile fee",
     "Free air freshener every visit",
 ];
 // Client-requested "was" prices, shown struck through on package cards (display only).
@@ -49,6 +54,8 @@ const state = {
     membership: false,
     royalClubEnabled: config.demo === true,
     signedIn: false,
+    paymentsEnabled: false,
+    paymentMethod: "",
     agreed: false,
     screen: "",
     error: "",
@@ -88,11 +95,8 @@ const money = (value) => "$" + value;
 const car = () => state.cars[state.car];
 const tire = (item) => item.packageId === 5;
 const savings = () =>
-    state.cars.reduce(
-        (sum, item) =>
-            sum + packages[item.packageId][2] - packages[item.packageId][3],
-        0,
-    );
+    window.NOBLE_CATALOG.price(state.cars, state.location, false).total -
+    window.NOBLE_CATALOG.price(state.cars, state.location, true).total;
 const mustMobile = () => state.cars.some(tire);
 const serviceAddress = () =>
     state.location === "shop"
@@ -169,11 +173,11 @@ function packagePage() {
     <div><p class="eyebrow">BOOK YOUR DETAIL · STEP 1 OF ${stepCount()}${state.car ? " · VEHICLE " + (state.car + 1) : ""}</p>
       <h1 tabindex="-1">${state.membership ? "Your Royal Club prices." : "A cleaner car. A few taps away."}</h1>
       <p class="subtitle">Mobile or in-shop · Kanata &amp; Ottawa</p></div>
-    ${state.royalClubEnabled ? `<aside class="gold-card"><img src="assets/crown-teaser.svg" alt=""><h2>$15/year. Save $30 on every detail.</h2>
+    ${state.royalClubEnabled ? `<aside class="gold-card"><img src="assets/crown-teaser.svg" alt=""><h2>$15/year. Save up to $30 per car, with no mobile fee.</h2>
       <p class="muted">${state.membership ? "Royal Club active · Your savings apply automatically." : "Already a member? Log in for your price."}</p></aside>` : ""}
     </div>${progress()}${config.demo ? '<p class="notice">Demo mode · Sample availability. No booking, payment, or message will be sent.</p>' : ""}
     <div class="cards">${cards}</div>
-    <p id="status" role="status" class="notice error">${esc(state.error)}</p><div class="wide-footer"><div><p>${paymentNote}</p><p class="muted">Kid-safe, low-scent products · Rain or shine · Prices in CAD, before HST</p></div>
+    <p id="status" role="status" class="notice error">${esc(state.error)}</p><div class="wide-footer"><div><p>${paymentNote()}</p><p class="muted">Kid-safe, low-scent products · Rain or shine · Prices in CAD, before HST</p></div>
       </div>
     ${state.car ? btn("← Back to booking", "abort-car") : ""}
     </div>`;
@@ -184,11 +188,17 @@ function promise() {
     return `<aside class="promise"><p class="eyebrow">THE NOBLE STANDARD</p>
     <h2>${atShop ? "A premium detail.<br>At our Kanata shop." : "Premium care.<br>On your terms."}</h2>
     <p class="description">${atShop ? shop : "At your driveway or our Kanata shop.<br>A fresh start for every journey."}</p><hr>
-    <strong>No card needed to book.</strong><p class="muted">Choose your service. Pick a time.<br>Pay after your detail.</p>
+    ${state.paymentsEnabled ? '<strong>Pay now or save a card.</strong><p class="muted">Choose your service. Pick a time.<br>A saved card is charged after your detail.</p>' : '<strong>No card needed to book.</strong><p class="muted">Choose your service. Pick a time.<br>Pay after your detail.</p>'}
     <div class="box">${ticks(["Kid-safe, low-scent products", "Rain or shine", shop])}</div></aside>`;
 }
-function footer(label = "Continue →") {
-    return `<div class="panel-footer"><hr><p class="muted">${paymentNote}</p><button class="btn gold" type="submit">${label}</button></div>`;
+// Running total, shown at the bottom of every booking step so there are no surprises.
+function runningTotal() {
+    if (state.screen || state.step < 2 || state.step > 8) return "";
+    const estimate = demoPrice();
+    return `<div class="running-total" aria-live="polite"><span>Estimated total${state.membership ? " · Royal Club" : ""}</span><strong>${money(estimate.total)} <small>+ HST</small></strong></div>`;
+}
+function footer(label = "Continue →", note = paymentNote()) {
+    return `<div class="panel-footer">${runningTotal()}<hr><p class="muted">${note}</p><button class="btn gold" type="submit">${label}</button></div>`;
 }
 function panel(body, foot = "", withProgress = true) {
     return `<div class="split">${promise()}<section class="panel"><form id="step-form">
@@ -246,7 +256,11 @@ function locationPage() {
             mobile,
             "We come to you",
             "At your home or workplace",
-            mobileServiceAvailable() ? "+$29 mobile fee" : "Unavailable until April 15, 2027 · severe weather",
+            !mobileServiceAvailable()
+                ? "Unavailable until April 15, 2027 · severe weather"
+                : state.membership
+                  ? "No mobile fee · Royal Club"
+                  : "+$29 mobile fee",
             !mobileServiceAvailable(),
         ) +
         choice(
@@ -293,7 +307,7 @@ function locationPage() {
       <div class="box stack"><strong>How many cars?</strong><div class="count">
         <button type="button" data-action="remove-car" aria-label="Remove last vehicle" ${state.cars.length < 2 ? "disabled" : ""}>−</button>
         <span>${state.cars.length} ${state.cars.length === 1 ? "car" : "cars"}</span><button type="button" data-action="add-car" aria-label="Add vehicle" ${state.cars.length >= slotCapacity ? "disabled" : ""}>+</button></div>
-        <p class="muted">Book 2+ cars at one address and the $29 mobile fee is waived.</p>
+        <p class="muted">${state.membership ? "Royal Club: no mobile fee." : "Book 2+ cars at one address, or join Royal Club, and the $29 mobile fee is waived."}</p>
         ${state.cars.length > 1 ? state.cars.map((item, i) => `<button class="link" type="button" data-action="edit-car" data-value="${i}">Edit vehicle ${i + 1} · ${esc(item.model || packages[item.packageId][0])}</button>`).join("") : ""}
         ${state.cars.length < slotCapacity ? btn("+ Add another vehicle", "add-car") : `<p class="muted">Maximum ${slotCapacity} cars per appointment.</p>`}</div>
       <p class="muted">Please make space in the driveway and remove valuables.</p>`,
@@ -301,25 +315,19 @@ function locationPage() {
     );
 }
 function calendarPage() {
-    const first = new Date(state.month + "-01T12:00:00Z");
-    const offset = (first.getUTCDay() + 6) % 7;
-    const days = new Date(
-        Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0),
-    ).getUTCDate();
-    const cells = Array(offset).fill('<span aria-hidden="true"></span>');
-    for (let day = 1; day <= days; day++) {
-        const date = state.month + "-" + String(day).padStart(2, "0");
-        cells.push(
-            `<button type="button" data-action="date" data-value="${date}" aria-label="${prettyDate(date, true)}" aria-pressed="${date === state.date}" ${!Object.hasOwn(state.slots, date) ? "disabled" : ""}>${day}</button>`,
-        );
-    }
-    const slots = state.slots[state.date] ?? [];
+    const [cells, first] = calendarCells();
     return panel(
         title(
             "Make time for a reset.",
             "Choose an available date and arrival time.",
-        ) +
-            `<div class="box"><div class="month"><button type="button" data-action="month" data-value="-1" aria-label="Previous month" ${state.month <= today.slice(0, 7) ? "disabled" : ""}>‹</button>
+        ) + calendarBody(cells, first),
+        footer(),
+    );
+}
+function calendarBody(cells, first) {
+    const slots = state.slots[state.date] ?? [];
+    const managing = state.screen === "manage";
+    return `<div class="box"><div class="month"><button type="button" data-action="month" data-value="-1" aria-label="Previous month" ${state.month <= today.slice(0, 7) ? "disabled" : ""}>‹</button>
       <strong>${new Intl.DateTimeFormat("en-CA", { timeZone: "UTC", month: "long", year: "numeric" }).format(first)}</strong>
       <button type="button" data-action="month" data-value="1" aria-label="Next month">›</button></div>
       <div class="calendar">${[..."MTWTFSS"].map((c) => `<span class="muted">${c}</span>`).join("")}${cells.join("")}</div></div>
@@ -335,10 +343,24 @@ function calendarPage() {
                     .join("")}</div>`
               : ""
       }
-      ${state.date ? `<label class="field">Or request a custom arrival time<input type="time" name="customTime" min="08:00" max="21:59" value="${state.slot?.custom ? esc(state.slot.time) : ""}"></label><p class="muted">Custom times are requests and require confirmation from our team.</p>` : ""}
-      <p class="muted">${config.demo ? "Sample availability for this demo." : "Only available slots appear."} All times are local.<br>Standard arrivals daily · 9:30 AM–6:00 PM</p>`,
-        footer(),
-    );
+      ${state.date && !managing ? `<label class="field">Or request a custom arrival time<input type="time" name="customTime" min="08:00" max="21:59" value="${state.slot?.custom ? esc(state.slot.time) : ""}"></label><p class="muted">Custom times are requests and require confirmation from our team.</p>` : ""}
+      <p class="muted">${config.demo ? "Sample availability for this demo." : "Only available slots appear."} All times are local.<br>Standard arrivals daily · 9:30 AM–6:00 PM</p>
+      ${state.royalClubEnabled && !state.membership && !managing ? `<p class="muted">Royal Club members get priority on evening and weekend times. Guests can book those up to ${window.NOBLE_CATALOG.priorityWindowDays} days ahead.</p>` : ""}`;
+}
+function calendarCells() {
+    const first = new Date(state.month + "-01T12:00:00Z");
+    const offset = (first.getUTCDay() + 6) % 7;
+    const days = new Date(
+        Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0),
+    ).getUTCDate();
+    const cells = Array(offset).fill('<span aria-hidden="true"></span>');
+    for (let day = 1; day <= days; day++) {
+        const date = state.month + "-" + String(day).padStart(2, "0");
+        cells.push(
+            `<button type="button" data-action="date" data-value="${date}" aria-label="${prettyDate(date, true)}" aria-pressed="${date === state.date}" ${!Object.hasOwn(state.slots, date) ? "disabled" : ""}>${day}</button>`,
+        );
+    }
+    return [cells, first];
 }
 function detailsPage() {
     const c = state.contact;
@@ -455,11 +477,31 @@ function reviewPage() {
       ${row("WHEN", esc(appointment()), 4)}
       ${row("YOUR DETAILS", esc(state.contact.fullName + " · " + state.contact.email), 5)}
       ${row("ADD-ONS", selected.map(esc).join("<br>") || "None selected", 7)}
-    </dl><div class="gold-card"><h2>Service total: ${money(estimate.total)} + HST</h2><dl class="total-lines">${estimate.lines.map(([label, amount]) => `<div><dt>${esc(label)}</dt><dd>${amount < 0 ? "−" : ""}${money(Math.abs(amount))}</dd></div>`).join("")}</dl>${state.cars.some((item) => item.vehicleType === 5) ? "<p>Boat pricing is a starting estimate and depends on size.</p>" : ""}</div>${state.cars.length < slotCapacity ? `<div class="box stack"><strong>Want to add another car? Save $20 on each car ($40 off both)</strong>${btn("Yes, add another car", "review-add-car")}<p class="muted">Choose a package, vehicle and add-ons for each car. Same appointment and location.</p></div>` : `<p class="muted">Maximum ${slotCapacity} cars per appointment.</p>`}<p class="muted">Pay for the service after the job. Membership is paid separately.</p>
+    </dl><div class="gold-card"><h2>Service total: ${money(estimate.total)} + HST</h2><dl class="total-lines">${estimate.lines.map(([label, amount]) => `<div><dt>${esc(label)}</dt><dd>${amount < 0 ? "−" : ""}${money(Math.abs(amount))}</dd></div>`).join("")}</dl>${state.cars.some((item) => item.vehicleType === 5) ? "<p>Boat pricing is a starting estimate and depends on size.</p>" : ""}</div>${state.cars.length < slotCapacity ? `<div class="box stack"><strong>Want to add another car? Save $20 on each car ($40 off both)</strong>${btn("Yes, add another car", "review-add-car")}<p class="muted">Choose a package, vehicle and add-ons for each car. Same appointment and location.</p></div>` : `<p class="muted">Maximum ${slotCapacity} cars per appointment.</p>`}${paymentChoice(estimate)}
     <label class="choice"><input type="checkbox" name="agreed" required ${state.agreed ? "checked" : ""}>
       <span><strong>I agree to the cancellation policy</strong><small class="muted">${policy}</small></span></label>`,
-        footer(config.demo ? "Confirm demo booking →" : "Confirm booking →"),
+        footer(
+            config.demo
+                ? "Confirm demo booking →"
+                : state.paymentsEnabled
+                  ? state.paymentMethod === "pay"
+                      ? "Continue to secure payment →"
+                      : "Continue to save card →"
+                  : "Confirm booking →",
+        ),
     );
+}
+// "Review and pay, or put a card on file" (client requirement).
+const payNowBlocked = () =>
+    state.slot?.custom || state.cars.some((item) => item.vehicleType === 5);
+function paymentChoice(estimate) {
+    if (!state.paymentsEnabled)
+        return '<p class="muted">Pay for the service after the job. Membership is paid separately.</p>';
+    const taxed = (window.NOBLE_CATALOG.withTaxCents(estimate.total) / 100).toFixed(2);
+    return `<fieldset class="stack"><legend><strong>How would you like to pay?</strong></legend>
+      ${choice("paymentMethod", "pay", state.paymentMethod === "pay", "Pay now", payNowBlocked() ? "Not available for boats or custom time requests" : "Pay the full amount securely today", "$" + taxed + " incl. HST", payNowBlocked())}
+      ${choice("paymentMethod", "card", state.paymentMethod === "card", "Save a card on file", "Charged after your detail. The $50 same-day cancellation or no-show fee may be charged to this card.", "$0 today")}
+    </fieldset><p class="muted">Membership is paid separately.</p>`;
 }
 function demoPrice() {
     return window.NOBLE_CATALOG.price(
@@ -485,7 +527,7 @@ function confirmedPage() {
             `<div><span class="tag">✓ ${config.demo ? "DEMO ONLY" : r.pending ? "CUSTOM TIME REQUESTED" : "BOOKING CONFIRMED"}</span></div>
     ${state.membership ? '<div><span class="tag">ROYAL CLUB MEMBER</span></div>' : ""}
     <div class="gold-card"><p class="eyebrow">YOUR TOTAL</p><p class="total">${money(r.total)} + HST</p>${state.cars.some((item) => item.vehicleType === 5) ? "<p>Starting estimate; boat price depends on size.</p>" : ""}
-      <p>Pay after the job.</p><hr><dl class="total-lines">${r.lines
+      <p>${r.paymentStatus === "paid" ? `Paid online: $${(r.amountPaid / 100).toFixed(2)} including HST.` : r.payment === "card" ? "Card on file. Charged after your detail." : "Pay after the job."}</p><hr><dl class="total-lines">${r.lines
           .map(
               ([label, amount]) =>
                   `<div><dt>${esc(label)}</dt><dd>${amount < 0 ? "−" : ""}${money(Math.abs(amount))}</dd></div>`,
@@ -544,6 +586,10 @@ function render(focus = false) {
               ? quoteDonePage()
               : state.screen === "login"
                 ? loginPage()
+                : state.screen === "manage"
+                  ? managePage()
+                  : state.screen === "receipt"
+                    ? receiptOnlyPage()
                 : state.screen === "payment"
                   ? paymentPage()
                   : pages[state.step]();
@@ -616,6 +662,9 @@ async function loadSlots(focus = false) {
             ? sampleSlots(state.month)
             : (
                   await api("/availability", {
+                      ...(state.screen === "manage"
+                          ? { manageToken: state.manage.token }
+                          : {}),
                       month: state.month,
                       ...bookingOptions(),
                   })
@@ -756,6 +805,11 @@ booking.addEventListener("change", (event) => {
         render(true);
     }
     if (name === "agreed") state.agreed = checked;
+    if (name === "paymentMethod") {
+        state.paymentMethod = value;
+        render();
+        booking.querySelector(`input[name="paymentMethod"][value="${value}"]`)?.focus({ preventScroll: true });
+    }
     if (name === "addon") {
         setExtra(Number(value), checked ? car().addons[value] || 1 : 0);
         render();
@@ -774,6 +828,12 @@ async function submitBooking() {
         customTime: state.slot.custom ? state.slot.time : null,
         cancellationAccepted: state.agreed,
     };
+    if (state.paymentsEnabled && !config.demo) {
+        if (state.paymentMethod === "pay" && payNowBlocked()) state.paymentMethod = "";
+        if (!state.paymentMethod)
+            return error("Choose to pay now or save a card on file.");
+        payload.paymentMethod = state.paymentMethod;
+    }
     const signature = JSON.stringify(payload);
     if (state.bookingSignature !== signature) {
         state.bookingSignature = signature;
@@ -785,6 +845,7 @@ async function submitBooking() {
             const receipt = config.demo
                 ? demoPrice()
                 : await api("/bookings", payload);
+            if (receipt.checkoutUrl) return goToCheckout(receipt.checkoutUrl);
             if (
                 (!config.demo && !receipt.reference) ||
                 !Number.isFinite(receipt.total) ||
@@ -845,6 +906,7 @@ booking.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (state.busy) return;
     if (state.screen === "login") return login();
+    if (state.screen === "manage") return submitReschedule();
     if (state.screen === "quote") return submitQuote();
     if (state.step === 2) {
         if (!car().model.trim())
@@ -1076,6 +1138,8 @@ document.addEventListener("click", async (event) => {
             return replaceControlFocus(action, value);
         case "calendar":
             return downloadCalendar();
+        case "manage-cancel":
+            return cancelBooking();
         case "restart":
             return location.reload();
         case "help": {
@@ -1108,6 +1172,7 @@ if (!config.demo) {
     api("/session")
         .then((result) => {
             state.royalClubEnabled = result.royalClubEnabled === true;
+            state.paymentsEnabled = result.paymentsEnabled === true;
             setMembership(result);
         })
         .catch(() => {})
@@ -1115,7 +1180,180 @@ if (!config.demo) {
             state.busy = false;
             booking.removeAttribute("aria-busy");
             render();
+            handleReturnLinks();
         });
+}
+
+// --- Stripe checkout round trip -------------------------------------------
+// The booking lives in memory, so keep it in this tab while the customer is at Stripe.
+const DRAFT = "noble-booking-draft";
+const draftKeys = ["cars", "location", "address", "contact", "month", "date", "slot", "membership", "signedIn", "paymentMethod", "agreed", "bookingKey", "bookingSignature"];
+function goToCheckout(checkoutUrl) {
+    const target = url(checkoutUrl);
+    if (!target.startsWith("https://")) throw new Error("Invalid checkout URL");
+    try {
+        sessionStorage.setItem(DRAFT, JSON.stringify(Object.fromEntries(draftKeys.map((key) => [key, state[key]]))));
+    } catch {}
+    // Stripe Checkout can't run inside the website's booking frame, so open it in the whole tab.
+    (window.top || window).location.assign(target);
+    return new Promise(() => {});
+}
+function restoreDraft() {
+    try {
+        const draft = JSON.parse(sessionStorage.getItem(DRAFT) || "null");
+        if (!draft) return false;
+        for (const key of draftKeys) if (key in draft) state[key] = draft[key];
+        return true;
+    } catch {
+        return false;
+    }
+}
+// Query parameters reach either this page or, when embedded, the website page around it.
+function pageParams() {
+    const params = new URLSearchParams(location.search);
+    try {
+        if (window.parent !== window)
+            for (const [key, value] of new URLSearchParams(window.parent.location.search))
+                if (!params.has(key)) params.set(key, value);
+    } catch {}
+    return params;
+}
+function clearParams() {
+    for (const win of new Set([window, window.parent])) {
+        try {
+            const current = new URL(win.location.href);
+            for (const key of ["checkout", "checkout_cancelled", "manage"]) current.searchParams.delete(key);
+            win.history.replaceState(win.history.state, "", current.pathname + current.search + current.hash);
+        } catch {}
+    }
+}
+function handleReturnLinks() {
+    if (config.demo) return;
+    const params = pageParams();
+    const checkout = params.get("checkout"),
+        cancelled = params.get("checkout_cancelled"),
+        manage = params.get("manage");
+    if (!checkout && !cancelled && !manage) return;
+    clearParams();
+    if (manage) return openManage(manage);
+    const restored = restoreDraft();
+    if (cancelled) {
+        if (!restored) return go(1);
+        go(8);
+        return error("Payment wasn’t completed. Your time is held for about 30 minutes. Try again or choose the other payment option.");
+    }
+    withRequest(async () => {
+        const receipt = await api("/bookings/confirm", { checkoutId: checkout });
+        state.receipt = receipt;
+        state.membership = receipt.membershipActive === true;
+        sessionStorage.removeItem(DRAFT);
+        if (restored && state.slot) return go(9);
+        state.screen = "receipt";
+        render(true);
+    }, (cause) =>
+        cause?.status === 402
+            ? `Your payment is still processing. Check your email for confirmation, or call ${PHONE}.`
+            : cause?.message || `We couldn’t confirm your payment. Please call ${PHONE}.`);
+}
+function receiptOnlyPage() {
+    const r = state.receipt;
+    return panel(
+        title("You’re booked.", "We’ll take it from here.") +
+            `<div><span class="tag">✓ BOOKING CONFIRMED</span></div>
+    <div class="gold-card"><p class="eyebrow">YOUR TOTAL</p><p class="total">${money(r.total)} + HST</p>
+      <p>${r.paymentStatus === "paid" ? `Paid online: $${(r.amountPaid / 100).toFixed(2)} including HST.` : "Card on file. Charged after your detail."}</p></div>
+    <p class="muted">Your booking reference is ${esc(r.reference)}. A confirmation email with the details is on its way.</p>
+    ${url(r.manageUrl) ? link("Reschedule or cancel", r.manageUrl) : ""}
+    <p class="muted">${policy}</p>`,
+        "",
+        false,
+    );
+}
+
+// --- Reschedule or cancel (secure link from the booking emails) -------------
+async function openManage(token) {
+    state.screen = "manage";
+    state.manage = { token };
+    render(true);
+    await withRequest(async () => {
+        state.manage.view = await api("/manage", { token });
+        await showManage();
+    }, (cause) => {
+        state.manage.error = cause?.message || "We couldn’t open this booking.";
+        render(true);
+        return state.manage.error;
+    });
+}
+async function showManage() {
+    const view = state.manage.view;
+    state.cars = view.vehicles;
+    state.location = view.location;
+    state.date = "";
+    state.slot = null;
+    state.month = view.date.slice(0, 7) < today.slice(0, 7) ? today.slice(0, 7) : view.date.slice(0, 7);
+    if (view.canChange) await loadSlots(true);
+    else render(true);
+}
+function managePage() {
+    const m = state.manage || {};
+    if (!m.view)
+        return panel(
+            title("Your booking.", esc(m.error || "Loading your booking…")) +
+                `<p class="muted">Need help? Call ${PHONE}.</p>`,
+            "",
+            false,
+        );
+    const v = m.view;
+    const summary = `<dl class="box summary">
+      <div><dt>REFERENCE</dt><dd>${esc(v.reference)}</dd></div>
+      <div><dt>WHEN</dt><dd>${esc(prettyDate(v.date, true) + " · " + v.slot.label)}</dd></div>
+      <div><dt>WHERE</dt><dd>${esc((v.location === "shop" ? "Shop · " : "Mobile · ") + v.address)}</dd></div>
+      <div><dt>VEHICLES</dt><dd>${v.vehicles.map((item) => esc(item.model + " · " + packages[item.packageId][0])).join("<br>")}</dd></div>
+      <div><dt>PAYMENT</dt><dd>${esc(v.payment)}</dd></div></dl>`;
+    const notice = m.notice ? `<p class="notice">${esc(m.notice)}</p>` : "";
+    if (v.status === "cancelled")
+        return panel(title("This booking is cancelled.", "We hope to see you again soon.") + notice + summary + btn("Book a new detail", "restart", true), "", false);
+    if (!v.canChange)
+        return panel(
+            title("Your booking.", `Online changes close 24 hours before your appointment. To make a change, call ${PHONE}.`) +
+                notice + summary + `<p class="muted">${policy}</p>`,
+            "",
+            false,
+        );
+    const deadline = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto", weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(v.changeDeadline));
+    const [cells, first] = calendarCells();
+    return panel(
+        title("Reschedule or cancel.", `Free changes until ${esc(deadline)}.`) +
+            notice + summary + "<h2>Choose a new time</h2>" + calendarBody(cells, first) +
+            btn("Cancel this booking", "manage-cancel"),
+        footer("Move my booking →", policy),
+        false,
+    );
+}
+async function submitReschedule() {
+    if (!state.slot) return error("Choose a new date and arrival time.");
+    const chosen = state.slot;
+    await withRequest(async () => {
+        state.manage.view = await api("/manage/reschedule", {
+            token: state.manage.token,
+            date: state.date,
+            slotId: chosen.id,
+        });
+        state.manage.notice = `Moved to ${prettyDate(state.manage.view.date, true)} at ${chosen.label}. A confirmation email is on its way.`;
+        await showManage();
+    }, (cause) => {
+        if (cause?.status === 409) loadSlots();
+        return cause?.message || "We couldn’t move your booking. Please try again.";
+    });
+}
+async function cancelBooking() {
+    const v = state.manage.view;
+    if (!window.confirm(`Cancel your booking on ${prettyDate(v.date, true)} at ${v.slot.label}?`)) return;
+    await withRequest(async () => {
+        state.manage.view = await api("/manage/cancel", { token: state.manage.token });
+        state.manage.notice = "Your booking is cancelled. A confirmation email is on its way.";
+        render(true);
+    }, (cause) => cause?.message || "We couldn’t cancel your booking. Please try again.");
 }
 
 function finishAddons() {

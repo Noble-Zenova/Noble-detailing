@@ -26,6 +26,7 @@ const NobleCatalog = (() => {
     ['Carpet ceramic coating', 'Per carpet, one per seat area. Helps resist stains, winter salt, slush and mud. Spills bead up; easier to clean.', 39, 8],
     ['Leather ceramic coating', 'Protects leather for up to 2–3 years. Stops jean dye transfer, helps prevent cracking, provides UV protection and keeps the natural matte look.', 49, 8],
     ['Unfog windows', 'Anti-fog treatment on all inside glass to help prevent fogging.', 59, 1],
+    ['Rim & tire cleanup', 'Deep clean of rims, tires and wheel wells, with tire dressing.', 50, 1],
   ];
   const sizeFee = item => item.packageId === 5 ? 0 : item.packageId === 3 ? [0, 99, 59, 99, 59, 599][item.vehicleType] : vehicles[item.vehicleType][2];
   const extraMax = (item, id) => id >= 10 && id <= 12 && item.vehicleType === 0 ? 4 : extras[id][3];
@@ -41,10 +42,20 @@ const NobleCatalog = (() => {
       }
       if (cars.length >= 2) lines.push([`Car ${index + 1} · multi-car discount`, -20]);
     });
-    if (location === 'mobile' && cars.length === 1) lines.push(['Mobile service fee', 29]);
+    // Royal Club members and 2-car bookings pay no mobile fee.
+    if (location === 'mobile' && cars.length === 1 && !membership) lines.push(['Mobile service fee', 29]);
     return { lines, total: lines.reduce((sum, [, amount]) => sum + amount, 0) };
   }
   const slotCapacity = 2;
+  // Ontario HST, applied when the customer pays online.
+  const taxRate = 0.13;
+  const withTaxCents = total => Math.round(total * (1 + taxRate) * 100);
+  // Royal Club priority: evening (4 PM onward) and weekend arrivals are open to members
+  // any time, and to guests only within priorityWindowDays of the appointment.
+  const priorityWindowDays = 14;
+  const prioritySlot = (date, time) => time >= '160000' || [0, 6].includes(new Date(date + 'T12:00:00Z').getUTCDay());
+  const daysBetween = (from, to) => Math.round((Date.parse(to + 'T12:00:00Z') - Date.parse(from + 'T12:00:00Z')) / 86400000);
+  const guestCanBook = (date, time, today) => !prioritySlot(date, time) || daysBetween(today, date) <= priorityWindowDays;
   const mobileServiceAvailable = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()) >= '2027-04-15';
   const arrivalTimes = ['0930', '1200', '1400', '1600', '1800'];
   function slots(date) {
@@ -54,7 +65,7 @@ const NobleCatalog = (() => {
       return { id: date + 'T' + time, time, label: `${hour % 12 || 12}:${arrival.slice(2)} ${hour >= 12 ? 'PM' : 'AM'}` };
     });
   }
-  return { packages, vehicles, extras, sizeFee, extraMax, price, slots, slotCapacity, mobileServiceAvailable };
+  return { packages, vehicles, extras, sizeFee, extraMax, price, slots, slotCapacity, mobileServiceAvailable, taxRate, withTaxCents, priorityWindowDays, prioritySlot, guestCanBook };
 })();
 if (typeof module !== 'undefined') module.exports = NobleCatalog;
 else window.NOBLE_CATALOG = NobleCatalog;

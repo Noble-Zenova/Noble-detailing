@@ -1,6 +1,5 @@
-import { getStore } from "@netlify/blobs";
 import {
-    createHash,
+    createHmac,
     randomBytes,
     randomInt,
     timingSafeEqual,
@@ -8,97 +7,41 @@ import {
 import {
     booking,
     catalog,
+    dateNow,
     email,
     fail,
     pastSlot,
     quote,
+    release,
     reserve,
     text,
     validDate,
 } from "./lib/rules.mjs";
+import {
+    PHONE,
+    addToDay,
+    canChange,
+    changeDeadline,
+    changeNote,
+    confirmPayment,
+    describe,
+    expireHold,
+    getRecord,
+    hash,
+    json,
+    manageUrl,
+    notifyBooking,
+    paymentText,
+    paymentsEnabled,
+    removeFromDay,
+    required,
+    saveRecord,
+    sendMail,
+    siteOrigin,
+    store,
+    stripe,
+} from "./lib/core.mjs";
 
-const hash = (value) => createHash("sha256").update(value).digest("hex");
-const store = (name) =>
-    getStore({
-        name: `noble-${process.env.CONTEXT || "production"}-${name}`,
-        consistency: "strong",
-    });
-const json = (body, status = 200, headers = {}) =>
-    new Response(JSON.stringify(body), {
-        status,
-        headers: {
-            "Content-Type": "application/json",
-            "Cache-Control": "no-store",
-            ...headers,
-        },
-    });
-function required(name) {
-    const value = process.env[name];
-    if (!value || value.includes("replace_me"))
-        fail(
-            "Online booking setup is incomplete. Please call +1 (613) 879-9461.",
-            503,
-        );
-    return value;
-}
-async function stripe(path, data, key) {
-    const response = await fetch("https://api.stripe.com/v1" + path, {
-        method: data ? "POST" : "GET",
-        headers: {
-            Authorization: "Bearer " + required("STRIPE_SECRET_KEY"),
-            ...(key ? { "Idempotency-Key": key } : {}),
-            ...(data
-                ? { "Content-Type": "application/x-www-form-urlencoded" }
-                : {}),
-        },
-        body: data ? new URLSearchParams(data) : undefined,
-        signal: AbortSignal.timeout(12000),
-    });
-    const result = await response.json();
-    if (!response.ok) {
-        const error = result?.error || {};
-        // Keep Stripe diagnostics useful without ever logging credentials or customer data.
-        console.error(
-            "Stripe API rejected checkout request:",
-            JSON.stringify({
-                status: response.status,
-                type: error.type,
-                code: error.code,
-                param: error.param,
-                requestId: response.headers.get("request-id"),
-            }),
-        );
-        fail(
-            "Secure payment service is unavailable. Try again or continue as a guest.",
-            503,
-        );
-    }
-    return result;
-}
-async function sendMail(subject, message, key, recipient, replyTo) {
-    const response = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: {
-            Authorization: "Bearer " + required("RESEND_API_KEY"),
-            "Content-Type": "application/json",
-            "Idempotency-Key": key,
-        },
-        body: JSON.stringify({
-            from: required("BOOKING_FROM_EMAIL"),
-            to: [recipient || required("BOOKING_OWNER_EMAIL")],
-            subject,
-            text: message,
-            ...(replyTo ? { reply_to: replyTo } : {}),
-        }),
-        signal: AbortSignal.timeout(12000),
-    });
-    if (!response.ok)
-        fail(
-            "Your request is saved, but email delivery is delayed. Please retry to finish sending it or call +1 (613) 879-9461.",
-            503,
-        );
-    return response.json();
-}
 async function rateLimit(key, max, seconds) {
     const limits = store("limits"),
         period = Math.floor(Date.now() / (seconds * 1000));
@@ -205,45 +148,96 @@ async function newSession(address, verified = false) {
     await store("sessions").setJSON(id, data);
     return { session: { id, ...data }, token };
 }
-function describe(record) {
-    const result = [
-        `Reference: ${record.reference}`,
-        `Type: ${record.kind}`,
-        `Status: ${record.data.slot?.custom ? "Custom time request — confirm with customer" : record.kind === "quote" ? "Quote request — contact customer" : "Reserved"}`,
-    ];
-    const d = record.data;
-    result.push(
-        `Name: ${d.contact.fullName}`,
-        `Phone: ${d.contact.phone}`,
-        `Email: ${d.contact.email}`,
-        `Location: ${d.location}`,
-        `Address: ${typeof d.address === "string" ? d.address : Object.values(d.address).filter(Boolean).join(", ")}`,
-        `Date: ${d.date}`,
-        `Time (America/Toronto): ${d.slot?.label || d.time}`,
-        `Notes: ${d.contact.notes || "None"}`,
-    );
-    if (record.kind === "quote")
-        result.push(
-            `Vehicle: ${d.year} ${d.make} ${d.model} (${d.vehicleType})`,
-            `Paint colour: ${d.colour}`,
-            `Paint concerns: ${d.condition}`,
+// Guests can't book evening/weekend times beyond the priority window; members can.
+function checkPriority(date, slot, member) {
+    if (!slot.custom && !member && !catalog.guestCanBook(date, slot.time, dateNow()))
+        fail(
+            `Evening and weekend times more than ${catalog.priorityWindowDays} days away are reserved for Royal Club members. Choose another time or join Royal Club.`,
+        );
+}
+// What the browser gets back after a booking: never the full stored record.
+const receiptFor = (record) => ({
+    ...record.receipt,
+    status: record.status,
+    payment: record.payment?.method || "later",
+    paymentStatus: record.payment?.status,
+    amountPaid: record.payment?.status === "paid" ? record.payment.amount : undefined,
+    manageUrl: canChange(record) ? manageUrl(record) : undefined,
+});
+async function startCheckout(id, record) {
+    const site = siteOrigin() || fail(`Online booking setup is incomplete. Please call ${PHONE}.`, 503);
+    const p = record.payment;
+    if (p.checkoutId) {
+        const existing = await stripe("/checkout/sessions/" + encodeURIComponent(p.checkoutId));
+        if (existing.status === "open") return existing.url;
+        if (existing.status === "complete") return null;
+    }
+    const attempt = (p.attempt || 0) + 1;
+    const common = {
+        "metadata[request]": id,
+        "metadata[reference]": record.reference,
+        // Stripe's minimum is 30 minutes; the time slot is held until then.
+        expires_at: String(Math.floor(Date.now() / 1000) + 31 * 60),
+        success_url: site + "/booking?checkout={CHECKOUT_SESSION_ID}",
+        cancel_url: site + "/booking?checkout_cancelled=" + record.reference,
+    };
+    const appointment = `${record.data.date} · ${record.data.slot.label} · ${record.reference}`;
+    let session;
+    if (p.method === "pay")
+        session = await stripe(
+            "/checkout/sessions",
+            {
+                ...common,
+                mode: "payment",
+                customer_email: record.data.contact.email,
+                "line_items[0][price_data][currency]": "cad",
+                "line_items[0][price_data][unit_amount]": String(p.amount),
+                "line_items[0][price_data][product_data][name]": "Noble Detailing appointment (including 13% HST)",
+                "line_items[0][price_data][product_data][description]": appointment,
+                "line_items[0][quantity]": "1",
+                "payment_intent_data[metadata][request]": id,
+                "payment_intent_data[description]": appointment,
+            },
+            `booking-${id}-${attempt}`,
         );
     else {
-        d.vehicles.forEach((car, i) =>
-            result.push(
-                `Car ${i + 1}: ${car.model} · ${catalog.vehicles[car.vehicleType][0]} · ${catalog.packages[car.packageId][0]}`,
-            ),
+        // A Stripe customer keeps the saved card so it can be charged after the detail.
+        const customer =
+            p.customer ||
+            (
+                await stripe(
+                    "/customers",
+                    {
+                        email: record.data.contact.email,
+                        name: record.data.contact.fullName,
+                        phone: record.data.contact.phone,
+                        "metadata[booking]": record.reference,
+                    },
+                    `customer-${id}`,
+                )
+            ).id;
+        session = await stripe(
+            "/checkout/sessions",
+            {
+                ...common,
+                mode: "setup",
+                currency: "cad",
+                customer,
+                "setup_intent_data[metadata][request]": id,
+                "setup_intent_data[description]": appointment,
+                "custom_text[submit][message]":
+                    "Your card is charged after your detail. The $50 fee for same-day cancellation or no-show may also be charged to this card.",
+            },
+            `booking-${id}-${attempt}`,
         );
-        record.receipt.lines.forEach(([label, amount]) =>
-            result.push(`${label}: CAD $${amount}`),
-        );
-        result.push(
-            `Service total before HST: CAD $${record.receipt.total}`,
-            "Service payment due after the job. Membership is paid separately.",
-            "Boat prices, if selected, are starting estimates depending on size.",
-        );
+        p.customer = customer;
     }
-    return result.join("\n");
+    await saveRecord(id, (current) => ({
+        ...current,
+        payment: { ...current.payment, customer: p.customer, checkoutId: session.id, attempt },
+    }));
+    await store("holds").setJSON(id, { created: Date.now(), checkoutId: session.id });
+    return session.url;
 }
 async function submit(kind, input, session) {
     // Check delivery configuration before taking any capacity.
@@ -271,25 +265,34 @@ async function submit(kind, input, session) {
                 "Use your verified membership email to receive the member discount.",
             );
         const reference = "ND-" + randomBytes(6).toString("hex").toUpperCase();
-        const receipt =
-            kind === "booking"
-                ? {
-                      reference,
-                      ...catalog.price(
-                          data.vehicles,
-                          data.location,
-                          membershipActive,
-                      ),
-                      membershipActive,
-                      pending: !!data.slot.custom,
-                  }
-                : { reference };
+        let receipt = { reference },
+            payment;
+        if (kind === "booking") {
+            checkPriority(data.date, data.slot, membershipActive);
+            receipt = {
+                reference,
+                ...catalog.price(data.vehicles, data.location, membershipActive),
+                membershipActive,
+                pending: !!data.slot.custom,
+            };
+            // The client asked for "review and pay, or put a card on file".
+            const method = paymentsEnabled() ? input.paymentMethod : "later";
+            if (!["pay", "card", "later"].includes(method) || (paymentsEnabled() && method === "later"))
+                fail("Choose to pay now or save a card on file.");
+            // Starting estimates (boats) and unconfirmed custom times can't be charged up front.
+            if (method === "pay" && (data.slot.custom || data.vehicles.some((car) => car.vehicleType === 5)))
+                fail("Boat bookings and custom time requests need a card on file instead of paying now.");
+            payment = { method };
+            if (method === "pay") payment.amount = catalog.withTaxCents(receipt.total);
+        }
         record = {
             reference,
             kind,
             signature,
             data,
             receipt,
+            status: payment && payment.method !== "later" ? "awaiting_payment" : "confirmed",
+            ...(payment ? { payment, manageToken: randomBytes(24).toString("hex") } : {}),
             created: new Date().toISOString(),
             notified: false,
         };
@@ -297,7 +300,11 @@ async function submit(kind, input, session) {
         record = await records.get(id, { type: "json" });
         if (record.signature !== signature || record.kind !== kind)
             fail("Request changed. Please retry.", 409);
+        if (record.manageToken)
+            await store("manage").setJSON(hash(record.manageToken), { id });
     }
+    if (["expired", "cancelled"].includes(record.status))
+        fail("This booking is no longer active. Please start a new booking.", 409);
     if (kind === "booking" && !record.data.slot.custom)
         await reserve(
             store("slots"),
@@ -305,26 +312,130 @@ async function submit(kind, input, session) {
             id,
             record.data.vehicles.length,
         );
-    if (!record.notified) {
-        // Email provider idempotency prevents duplicate owner messages on immediate retries.
-        await sendMail(
-            `${kind === "quote" ? "Paint correction quote" : record.data.slot.custom ? "Custom booking time request" : "New booking"} · ${record.reference}`,
-            describe(record),
-            "owner-" + id,
-            undefined,
-            record.data.contact.email,
-        );
-        if (kind === "booking")
-            await sendMail(
-                `${record.data.slot.custom ? "Booking request received" : "Booking confirmed"} · ${record.reference}`,
-                `Hello ${record.data.contact.fullName},\n\n${record.data.slot.custom ? "We received your requested arrival time and will contact you to confirm it." : "Your detailing appointment is confirmed."}\n\n${describe(record)}\n\nQuestions? Reply to this email or call +1 (613) 879-9461.\n\nNoble Detailing`,
-                "customer-" + id,
-                record.data.contact.email,
-            );
-        record.notified = true;
-        await records.setJSON(id, record);
+    if (record.status === "awaiting_payment") {
+        const checkoutUrl = await startCheckout(id, record);
+        if (checkoutUrl) return json({ reference: record.reference, checkoutUrl });
+        // Already paid in another tab: finish it now.
+        const paid = await stripe("/checkout/sessions/" + encodeURIComponent((await getRecord(id)).payment.checkoutId));
+        record = await confirmPayment(id, paid);
+        return json(receiptFor(record));
     }
-    return json(record.receipt);
+    if (kind === "booking" && !record.data.slot.custom)
+        await addToDay(record.data.date, id);
+    record = await notifyBooking(id, record);
+    return json(kind === "booking" ? receiptFor(record) : record.receipt);
+}
+// Stripe webhook signature check (https://docs.stripe.com/webhooks#verify-manually).
+function verifyStripe(raw, header, secret) {
+    const parts = Object.fromEntries(
+        (header || "").split(",").map((part) => part.split("=", 2)),
+    );
+    const signed = createHmac("sha256", secret).update(`${parts.t}.${raw}`).digest("hex");
+    const given = Buffer.from(parts.v1 || "", "hex"),
+        expected = Buffer.from(signed, "hex");
+    if (
+        !parts.t ||
+        Math.abs(Date.now() / 1000 - Number(parts.t)) > 300 ||
+        given.length !== expected.length ||
+        !timingSafeEqual(given, expected)
+    )
+        fail("Invalid signature.", 400);
+}
+async function stripeWebhook(raw, signature) {
+    verifyStripe(raw, signature, required("STRIPE_WEBHOOK_SECRET"));
+    const event = JSON.parse(raw);
+    const object = event.data?.object || {};
+    const id = object.metadata?.request;
+    // Membership checkouts carry no booking id; those are handled by /session.
+    if (!id || object.object !== "checkout.session") return json({ received: true });
+    if (event.type === "checkout.session.completed") await confirmPayment(id, object);
+    if (event.type === "checkout.session.expired") await expireHold(id);
+    return json({ received: true });
+}
+// --- Reschedule and cancel (secure link from the confirmation and reminder emails) ---
+async function managed(token) {
+    if (!/^[a-f0-9]{48}$/.test(token || "")) fail("This link is not valid.", 404);
+    const entry = await store("manage").get(hash(token), { type: "json" });
+    const record = entry && (await getRecord(entry.id));
+    if (!record || record.manageToken !== token) fail("This link is not valid.", 404);
+    return { id: entry.id, record };
+}
+function manageView(record) {
+    const d = record.data;
+    return {
+        reference: record.reference,
+        status: record.status,
+        date: d.date,
+        slot: { id: d.slot.id, label: d.slot.label, custom: !!d.slot.custom },
+        vehicles: d.vehicles.map(({ model, packageId, vehicleType }) => ({ model, packageId, vehicleType, addons: {} })),
+        location: d.location,
+        address: typeof d.address === "string" ? d.address : Object.values(d.address).filter(Boolean).join(", "),
+        total: record.receipt.total,
+        membershipActive: record.receipt.membershipActive,
+        payment: paymentText(record),
+        canChange: canChange(record),
+        changeDeadline: changeDeadline(record),
+    };
+}
+async function reschedule(input) {
+    const { id, record } = await managed(input.token);
+    if (!canChange(record))
+        fail(`Online changes close 24 hours before your appointment. Please call ${PHONE}.`, 409);
+    const date = validDate(input.date);
+    const slot = catalog.slots(date).find((item) => item.id === input.slotId);
+    if (!slot || pastSlot(date, slot.time)) fail("Choose an available future time.");
+    if (slot.id === record.data.slot.id) fail("Choose a different time.");
+    checkPriority(date, slot, record.receipt.membershipActive);
+    const slots = store("slots"),
+        old = record.data;
+    await reserve(slots, slot.id, id, old.vehicles.length);
+    const updated = await saveRecord(id, (current) => ({
+        ...current,
+        data: { ...current.data, date, slot },
+        reminders: {},
+        rescheduled: (current.rescheduled || 0) + 1,
+    }));
+    await release(slots, old.slot.id, id);
+    if (old.date !== date) {
+        await removeFromDay(old.date, id);
+        await addToDay(date, id);
+    }
+    const change = `Moved from ${old.date} ${old.slot.label} to ${date} ${slot.label}.`;
+    const key = `reschedule-${id}-${updated.rescheduled}`;
+    await sendMail(`Booking rescheduled · ${updated.reference}`, `${change}\n\n${describe(updated)}`, "owner-" + key, undefined, old.contact.email);
+    await sendMail(
+        `Your booking was rescheduled · ${updated.reference}`,
+        `Hello ${old.contact.fullName},\n\nYour appointment is now ${date} at ${slot.label}.\n\n${describe(updated)}\n\n${changeNote(updated)}\n\nNoble Detailing`,
+        "customer-" + key,
+        old.contact.email,
+    );
+    return json(manageView(updated));
+}
+async function cancel(input) {
+    const { id, record } = await managed(input.token);
+    if (!canChange(record))
+        fail(`Online cancellation closes 24 hours before your appointment. Please call ${PHONE}.`, 409);
+    const p = record.payment || {};
+    // Cancelled with enough notice: refund an online payment in full, automatically.
+    if (p.method === "pay" && p.status === "paid" && p.paymentIntent)
+        await stripe("/refunds", { payment_intent: p.paymentIntent, "metadata[request]": id }, "refund-" + id);
+    const updated = await saveRecord(id, (current) => ({
+        ...current,
+        status: "cancelled",
+        cancelled: new Date().toISOString(),
+        payment: current.payment?.status === "paid" ? { ...current.payment, status: "refunded" } : current.payment,
+    }));
+    await release(store("slots"), record.data.slot.id, id);
+    await removeFromDay(record.data.date, id);
+    const refund = p.status === "paid" ? `\n\nYour payment of CAD $${(p.amount / 100).toFixed(2)} was refunded to your card. It can take 5–10 business days to appear.` : "";
+    await sendMail(`Booking cancelled · ${record.reference}`, describe(updated), "owner-cancel-" + id, undefined, record.data.contact.email);
+    await sendMail(
+        `Your booking was cancelled · ${record.reference}`,
+        `Hello ${record.data.contact.fullName},\n\nYour appointment on ${record.data.date} at ${record.data.slot.label} is cancelled.${refund}\n\nWe hope to see you again soon. Book any time at ${siteOrigin()}/booking\n\nNoble Detailing`,
+        "customer-cancel-" + id,
+        record.data.contact.email,
+    );
+    return json(manageView(updated));
 }
 export default async function handler(request, context) {
     try {
@@ -335,6 +446,8 @@ export default async function handler(request, context) {
         )
             return json({ error: "Method not allowed" }, 405);
         const origin = new URL(request.url).origin;
+        if (path === "/stripe-webhook" && request.method === "POST")
+            return await stripeWebhook(await request.text(), request.headers.get("stripe-signature"));
         if (request.method === "POST") {
             if (
                 request.headers.get("origin") !== origin ||
@@ -364,6 +477,7 @@ export default async function handler(request, context) {
             await refreshCheckout(session);
             return json({
                 royalClubEnabled,
+                paymentsEnabled: paymentsEnabled(),
                 signedIn: !!session?.verified,
                 membershipActive: await memberActive(session),
             });
@@ -488,6 +602,11 @@ export default async function handler(request, context) {
                 count = input.vehicles?.length || 1;
             if (!Number.isInteger(count) || count < 1 || count > catalog.slotCapacity)
                 fail(`An appointment can take up to ${catalog.slotCapacity} vehicles.`);
+            // Evening/weekend priority: members (or a member's booking being rescheduled) see every time.
+            const member = input.manageToken
+                ? (await managed(input.manageToken)).record.receipt.membershipActive
+                : await memberActive(session);
+            const today = dateNow();
             await Promise.all(
                 Array.from({ length: 31 }, async (_, index) => {
                     const day = index + 1;
@@ -501,6 +620,7 @@ export default async function handler(request, context) {
                     const available = await Promise.all(
                         catalog.slots(date).map(async (slot) => {
                             if (pastSlot(date, slot.time)) return null;
+                            if (!member && !catalog.guestCanBook(date, slot.time, today)) return null;
                             const existing =
                                 (await store("slots").get(slot.id, {
                                     type: "json",
@@ -521,6 +641,22 @@ export default async function handler(request, context) {
             );
             return json({ dates });
         }
+        if (path === "/bookings/confirm") {
+            const checkoutId = text(input.checkoutId, 200);
+            if (!/^cs_\w+$/.test(checkoutId)) fail("Invalid payment reference.");
+            const paid = await stripe("/checkout/sessions/" + encodeURIComponent(checkoutId));
+            const record = await confirmPayment(paid.metadata?.request || "", paid);
+            return json(receiptFor(record));
+        }
+        if (path === "/manage") return json(manageView((await managed(input.token)).record));
+        if (path === "/manage/reschedule") {
+            await rateLimit("manage:" + ip, 10, 600);
+            return await reschedule(input);
+        }
+        if (path === "/manage/cancel") {
+            await rateLimit("manage:" + ip, 10, 600);
+            return await cancel(input);
+        }
         if (path === "/bookings" || path === "/quotes") {
             await rateLimit("submit:" + ip, 15, 3600);
             return await submit(
@@ -536,7 +672,7 @@ export default async function handler(request, context) {
             {
                 error: error.status
                     ? error.message
-                    : "We could not complete this request. Please try again or call +1 (613) 879-9461.",
+                    : `We could not complete this request. Please try again or call ${PHONE}.`,
             },
             error.status || 503,
         );

@@ -1,3 +1,12 @@
+# Trello requirements — 9 December 2026
+
+1. ✅ **Royal Club perks:** no mobile fee for members; priority evening (4 PM+) and weekend booking (guests can book those up to 14 days ahead); corrected the "Save $30 on every detail" banner (Royal Full and Ceramic have no member discount).
+2. ✅ **Running total** at the bottom of every booking step.
+3. ✅ **Rim & tire cleanup** add-on ($50).
+4. ✅ ⚠️ **Review and pay, or card on file:** Stripe Checkout for pay now (total + 13% HST) or saving a card, with automatic release of unpaid holds and an optional Stripe webhook. **Off until `BOOKING_PAYMENTS_ENABLED=true`; test in Stripe test mode first.**
+5. ✅ **Reminder emails** the day before and the morning of (hourly Netlify scheduled function). Email only, by decision; no SMS.
+6. ✅ **Reschedule or cancel link** in confirmation and reminder emails, open until 24 hours before; cancelling a paid booking refunds it automatically.
+
 # Client booking changes — 16 November 2026
 
 Markers: ✅ implemented and locally checked · ⚠️ activation needs external setup.

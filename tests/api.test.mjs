@@ -58,7 +58,7 @@ test('API verifies payments, enforces capacity, retries email safely, and delive
     assert.equal(checkouts[0].get('customer_email'), 'test@example.com');
     assert.equal(checkouts[0].get('line_items[0][price_data][unit_amount]'), '1695');
     assert.equal(checkouts[0].get('line_items[0][price_data][recurring][interval]'), 'year');
-    assert.deepEqual((await call('/session')).body, { royalClubEnabled: true, signedIn: true, membershipActive: false });
+    assert.deepEqual((await call('/session')).body, { royalClubEnabled: true, paymentsEnabled: false, signedIn: true, membershipActive: false });
     const date = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
     const input = { vehicles: [{ packageId: 2, vehicleType: 0, model: 'Toyota Camry', addons: {} }], location: 'shop', date, slotId: catalog.slots(date)[0].id, contact: { fullName: 'Customer', phone: '6135550123', email: 'test@example.com' }, cancellationAccepted: true, membershipActive: true, idempotencyKey: 'first-booking-12345' };
     const first = await call('/bookings', input);
@@ -97,7 +97,7 @@ test('API verifies payments, enforces capacity, retries email safely, and delive
     assert.ok(!hasSlot(remaining, nextSlotId));
     delete process.env.ROYAL_CLUB_ENABLED;
     delete process.env.STRIPE_SECRET_KEY;
-    assert.deepEqual((await call('/session')).body, { royalClubEnabled: false, signedIn: false, membershipActive: false });
+    assert.deepEqual((await call('/session')).body, { royalClubEnabled: false, paymentsEnabled: false, signedIn: false, membershipActive: false });
     assert.equal((await call('/membership/checkout', { email: 'test@example.com' })).status, 503);
     const guest = await call('/bookings', { ...input, slotId: catalog.slots(date)[2].id, idempotencyKey: 'guest-booking-no-payment' });
     assert.equal(guest.status, 200);

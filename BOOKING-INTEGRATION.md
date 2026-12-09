@@ -14,28 +14,43 @@ The integrated page is `booking.html`, using `booking/embed.html` to isolate boo
 3. Redeploy so Functions receive the variables. Netlify Blobs supplies persistent private storage. Data stores are separated by deploy context, keeping local/preview activity away from production.
 4. Submit a test booking and paint correction quote in a deploy preview with Resend configured. Verify the owner inbox and Resend delivery logs. The interface requires email-provider acceptance before reporting success.
 
-Royal Club checkout is disabled by default. To re-enable it, set `ROYAL_CLUB_ENABLED=true`, `STRIPE_SECRET_KEY`, and `SITE_ORIGIN=https://noble-detailing.ca` in Netlify Functions and redeploy. Test with a Stripe test key first. Complete a CAD $16.95 test purchase and use **Check membership payment** to verify that the discount applies after payment. Stripe manages annual renewals, cancellations and refunds.
+Royal Club checkout is disabled by default. To re-enable it, set `ROYAL_CLUB_ENABLED=true`, `STRIPE_SECRET_KEY`, and `SITE_ORIGIN=https://noble-detailing.ca` in Netlify Functions and redeploy. Test with a Stripe test key first. Sign in, complete a CAD $16.95 test purchase and confirm the discount applies; then sign in from another browser with the same email and confirm it applies there too. Stripe manages annual renewals, cancellations and refunds.
 
-No live email or payment was tested from this workspace: credentials were not supplied. The frontend uses `demo: false`. Missing integrations produce an error and the business phone number instead of a simulated confirmation. Never put secret keys in `booking/config.js`. The build copies only public files; secrets, functions, dependencies and tests stay out of `dist/`.
+### Online payment at booking (pay now or card on file)
+
+Set `BOOKING_PAYMENTS_ENABLED=true` (with `STRIPE_SECRET_KEY` and `SITE_ORIGIN`) to require one of the two at the review step. Without it, bookings stay "pay after the job".
+
+- **Pay now:** Stripe Checkout for the service total plus 13% HST. Not offered for boats (starting estimate) or custom time requests.
+- **Save a card:** Stripe Checkout in setup mode saves the card on a Stripe customer. Charge it after the detail, or for the $50 same-day/no-show fee, from the customer's page in the Stripe dashboard.
+- The time slot is held while the customer is at Stripe (30 minutes). The booking is confirmed and emailed only after Stripe succeeds. Unpaid holds are released automatically.
+- **Webhook (recommended):** in Stripe → Developers → Webhooks, add `https://noble-detailing.ca/api/stripe-webhook` for `checkout.session.completed` and `checkout.session.expired`, then set `STRIPE_WEBHOOK_SECRET`. This confirms bookings even if the customer closes the tab after paying. Without it, the hourly job picks those up within an hour.
+
+### Reminders, reschedule and cancel
+
+- `netlify/functions/reminders.mjs` runs hourly (Netlify scheduled function). It emails a reminder the day before (24–27 hours ahead) and from 7 AM on the day. Emails use Resend; there is no SMS.
+- Confirmation and day-before emails include a private link (`/booking?manage=…`) to reschedule or cancel online until 24 hours before arrival. After that, the page asks the customer to call.
+- Cancelling a booking paid online refunds it in full automatically. Rescheduling and cancelling free the old time slot and email both the owner and the customer.
+- Only bookings made after this release are in the reminder index, so earlier bookings get no automatic reminders.
 
 ## Booking and pricing rules
 
 - Package IDs remain stable. Visible order: Royal, Interior & Exterior, Interior, Ceramic, Paint Correction, Tire Swap.
 - Paint Correction uses `/api/quotes`, skips membership/add-ons and does not reserve capacity.
 - `booking/catalog.js` is shared by the browser/server. The server validates choices and recalculates prices.
-- Each car has independent package, size, make/model and add-ons. Two cars receive $20 off each and share one address/date/slot. The $29 mobile fee is waived for two cars.
+- Each car has independent package, size, make/model and add-ons. Two cars receive $20 off each and share one address/date/slot. The $29 mobile fee is waived for two cars and for Royal Club members.
 - Regular detailing size extras remain $19 for trucks and $29 for 7–8-seat SUVs/vans. Ceramic extras: sedan/coupe $0, SUV $59, truck/van $99, boat starting at $599. Final boat price depends on size and is labelled as an estimate.
 - Sedan/coupe seat/carpet treatment counters cap at four each. Other vehicles allow up to eight. Headlight and rim limits remain unchanged.
 - Standard arrivals are at 9:30 AM, noon, 2 PM, 4 PM, and 6 PM daily in the America/Toronto time zone.
+- Royal Club priority: evening (4 PM and 6 PM) and weekend arrivals are bookable by members any time, and by guests only up to 14 days ahead (`priorityWindowDays` in `booking/catalog.js`).
 - Each standard slot holds two cars, including multi-car bookings. Atomic conditional writes enforce capacity. Past slots are excluded.
 - Custom times are requests, explicitly subject to owner confirmation. They notify the owner and do not automatically consume standard capacity or promise availability.
 - Club is CAD $15 + $1.95 HST, charged as a $16.95 annual subscription. Only verified payment or verified email sign-in to an active subscription enables discounts. Subscription status is checked again when booking. Booking email must match the verified member email.
 - Idempotency keys prevent duplicate bookings on retries. If email fails, the request and reserved capacity are retained; retrying the same submission resends without reserving more cars. The interface reports failure instead of success. Inspect requests in the private `noble-production-requests` Blobs store and capacity in `noble-production-slots`. Releasing cancelled capacity currently requires removing its reservation ID from the slot record in Netlify Blobs.
-- Owner emails include contact details, location, date/time, vehicles/packages, per-car add-ons, discounts, total and notes. Quote emails include paint concerns. SMS, customer confirmation/reminder emails, calendar sync and an owner dashboard are not included.
+- Owner emails include contact details, location, date/time, vehicles/packages, per-car add-ons, discounts, total and notes. Quote emails include paint concerns. Customer confirmation and reminder emails are included. SMS, calendar sync and an owner dashboard are not.
 
 ## Verification
 
-- `npm test`: nine server/rules tests, including prices, validation, payment gating, email retry, quotes and concurrent capacity. External providers are simulated.
+- `npm test`: server/rules tests, including prices, validation, membership gating, email retry, quotes, concurrent capacity, priority times, pay now / card on file, Stripe webhook, abandoned holds, reschedule, cancel with refund and reminders. External providers are simulated.
 - `npm run test:browser`: headless Microsoft Edge checks package order/advance, counters, payment gating, multi-car selection/totals, quotes, custom times and mobile overflow. API responses are simulated. Screenshots are in `test-results/`.
 - `npm run build`: generate deployable public files.
 - `npm run dev`: start Netlify Dev, downloading its CLI on first use. A plain static server can preview the interface but cannot process bookings.

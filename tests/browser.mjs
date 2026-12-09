@@ -25,12 +25,15 @@ try {
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
-  let payload, paid = false, signedIn = false, royalClubEnabled = true;
+  let payload, paid = false, signedIn = false, royalClubEnabled = true, paymentsEnabled = false, manageView;
   await page.route('**/api/**', async route => {
     const pathname = new URL(route.request().url()).pathname;
     const input = route.request().method() === 'POST' ? route.request().postDataJSON() : {};
     let body = {};
-    if (pathname === '/api/session') body = { royalClubEnabled, signedIn, membershipActive: signedIn && paid };
+    if (pathname === '/api/session') body = { royalClubEnabled, paymentsEnabled, signedIn, membershipActive: signedIn && paid };
+    if (pathname === '/api/bookings/confirm') body = { reference: 'TEST-PAID', ...catalog.price([{ packageId: 0, vehicleType: 0, addons: {} }], 'shop', false), status: 'confirmed', payment: 'pay', paymentStatus: 'paid', amountPaid: 21357, manageUrl: base + '/booking/index.html?manage=' + 'a'.repeat(48) };
+    if (pathname === '/api/manage') body = manageView;
+    if (pathname === '/api/manage/reschedule') { payload = input; body = { ...manageView, date: input.date, slot: { id: input.slotId, label: '12:00 PM' } }; }
     if (pathname === '/api/session/code') body = { sent: true };
     if (pathname === '/api/session/verify') { signedIn = true; body = { signedIn, membershipActive: paid }; }
     if (pathname === '/api/availability') {
@@ -38,7 +41,8 @@ try {
       const date = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
       body = { dates: { [date]: catalog.slots(date) } };
     }
-    if (pathname === '/api/bookings') {
+    if (pathname === '/api/bookings' && paymentsEnabled) { payload = input; body = { reference: 'TEST-PAY', checkoutUrl: 'https://checkout.stripe.test/pay' }; }
+    else if (pathname === '/api/bookings') {
       payload = input;
       body = { reference: 'TEST-BOOKING', ...catalog.price(input.vehicles, input.location, paid), membershipActive: paid, pending: !!input.customTime };
     }
@@ -84,7 +88,9 @@ try {
   await page.locator('[data-action="extra-plus"][data-value="12"]').click(); await next();
   await expect(page.locator('[data-action="review-add-car"]')).toHaveCount(0);
   assert.equal(await page.locator('.total-lines').getByText(/multi-car discount/).count(), 2);
-  assert.match(await page.locator('.panel h2').first().innerText(), /\$782/);
+  // Expected member total comes from the catalog, so price updates don't break this check.
+  const expectedTotal = catalog.price([{ packageId: 2, vehicleType: 0, addons: { 10: 4 } }, { packageId: 3, vehicleType: 4, addons: { 12: 1 } }], 'shop', true).total;
+  assert.match(await page.locator('.panel h2').first().innerText(), new RegExp('\\$' + expectedTotal + ' '));
   await page.locator('[name="agreed"]').check(); await next();
   await expect(page.locator('h1')).toHaveText(/booked/);
   assert.equal(payload.vehicles.length, 2);
@@ -117,6 +123,41 @@ try {
   await expect(page.locator('h1')).toHaveText(/time request was sent/);
   assert.equal(payload.customTime, '14:15');
 
+  // Online payment on: running total on every step, choose pay now or card on file, go to Stripe, come back confirmed.
+  royalClubEnabled = false; paymentsEnabled = true;
+  await page.reload(); await choosePackage(0); await fill('model', 'Honda Civic');
+  await expect(page.locator('.running-total')).toContainText('$' + catalog.price([{ packageId: 0, vehicleType: 0, addons: {} }], 'mobile', false).total);
+  await next(); await page.locator('[name="location"][value="shop"]').check();
+  await expect(page.locator('.running-total')).toContainText('$189');
+  await next();
+  await page.locator('[data-action="date"]:not(:disabled)').last().click(); await click('slot'); await next();
+  await fill('fullName', 'Pay Customer'); await fill('phone', '6135550123'); await fill('email', 'pay@example.com'); await next();
+  await click('skip-addons');
+  await page.locator('[name="agreed"]').check(); await next();
+  await expect(page.locator('#status')).toHaveText(/pay now or save a card/);
+  await page.locator('[name="paymentMethod"][value="pay"]').check();
+  await expect(page.locator('[name="paymentMethod"][value="pay"]').locator('..')).toContainText('$213.57 incl. HST');
+  await expect(page.locator('#step-form button[type="submit"]')).toHaveText('Continue to secure payment →');
+  await Promise.all([page.waitForURL('https://checkout.stripe.test/pay'), next()]);
+  assert.equal(payload.paymentMethod, 'pay');
+  await page.goto(base + '/booking/embed.html?checkout=cs_test_123');
+  await expect(page.locator('h1')).toHaveText(/booked/);
+  await expect(page.locator('.gold-card')).toContainText('Paid online: $213.57');
+  await expect(page.getByRole('link', { name: 'Reschedule or cancel' })).toBeVisible();
+  assert.ok(!page.url().includes('checkout='), 'payment reference is removed from the address bar');
+
+  // Reschedule link from the email.
+  const manageDate = new Date(Date.now() + 10 * 86400000).toISOString().slice(0, 10);
+  manageView = { reference: 'TEST-PAID', status: 'confirmed', date: manageDate, slot: { id: manageDate + 'T093000', label: '9:30 AM', custom: false }, vehicles: [{ model: 'Honda Civic', packageId: 0, vehicleType: 0, addons: {} }], location: 'shop', address: '138 Wescar Lane', total: 189, payment: 'Paid online', canChange: true, changeDeadline: Date.now() + 9 * 86400000 };
+  await page.goto(base + '/booking/embed.html?manage=' + 'a'.repeat(48));
+  await expect(page.locator('h1')).toHaveText('Reschedule or cancel.');
+  await expect(page.locator('[data-action="manage-cancel"]')).toBeVisible();
+  await page.locator('[data-action="date"]:not(:disabled)').last().click(); await click('slot');
+  await page.locator('#step-form button[type="submit"]').click();
+  await expect(page.locator('.notice').first()).toContainText('Moved to');
+  assert.ok(payload.token && payload.slotId);
+  paymentsEnabled = false;
+
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload(); await page.screenshot({ path: path.join(root, 'test-results', 'packages-mobile.png'), fullPage: true });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
@@ -137,5 +178,5 @@ try {
   await expect(page.locator('header.nav-wrapper')).toHaveCount(1);
   await expect(page.locator('footer.footer-clean')).toHaveCount(1);
   assert.deepEqual(errors, []);
-  console.log('Browser checks passed: homepage links, arrival times, two-car limit, package order, automatic advance, verified Club gate, counters, multi-car totals, separate quote, custom time, mobile layout, and Need help navigation. API responses were mocked.');
+  console.log('Browser checks passed: homepage links, arrival times, two-car limit, package order, automatic advance, verified Club gate, counters, multi-car totals, separate quote, custom time, running total, pay now / card on file with Stripe return, reschedule link, mobile layout, and Need help navigation. API responses were mocked.');
 } finally { await browser?.close(); await new Promise(resolve => server.close(resolve)); }

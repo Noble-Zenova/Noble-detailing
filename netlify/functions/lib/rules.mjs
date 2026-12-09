@@ -91,3 +91,34 @@ export async function reserve(store, slotId, reservationId, count) {
   }
   fail('Availability changed. Please try again.', 409);
 }
+// Remove a reservation (cancelled, rescheduled or unpaid booking). Safe to retry.
+export async function release(store, slotId, reservationId) {
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const record = await store.getWithMetadata(slotId, { type: 'json' });
+    if (!record?.data?.[reservationId]) return;
+    const { [reservationId]: _, ...rest } = record.data;
+    const result = await store.setJSON(slotId, rest, { onlyIfMatch: record.etag });
+    if (result.modified) return;
+  }
+  fail('Availability changed. Please try again.', 409);
+}
+// Atomically change a JSON blob: change(current) returns the new value (or undefined to leave it).
+export async function update(store, key, change) {
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const record = await store.getWithMetadata(key, { type: 'json' });
+    const next = change(record?.data);
+    if (next === undefined) return record?.data;
+    const result = await store.setJSON(key, next, record ? { onlyIfMatch: record.etag } : { onlyIfNew: true });
+    if (result.modified) return next;
+  }
+  fail('Please try again in a moment.', 409);
+}
+// Milliseconds since epoch for a wall-clock date/time in Toronto (handles daylight saving).
+export function torontoEpoch(date, time) {
+  const [y, m, d] = date.split('-').map(Number);
+  const [hh, mm] = [Number(time.slice(0, 2)), Number(time.slice(2, 4))];
+  const guess = Date.UTC(y, m - 1, d, hh, mm);
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(guess)).map(p => [p.type, p.value]));
+  const shown = Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour, +parts.minute);
+  return guess - (shown - guess);
+}
