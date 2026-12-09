@@ -162,7 +162,7 @@ function packagePage() {
           id === 4
               ? '<p class="gold-text">Personalised quote</p>'
               : `<dl class="prices">${state.membership ? "" : `<div><dt>REGULAR</dt><dd>${wasPrices[id] ? `<s class="was">${money(wasPrices[id])}</s> ` : ""}${money(regular)}</dd></div>`}
-        ${state.royalClubEnabled ? `<div class="gold-text"><dt>ROYAL CLUB</dt><dd>${money(member)}</dd></div>` : ""}</dl>
+        ${state.royalClubEnabled && (state.membership || member < regular) ? `<div class="gold-text"><dt>${state.membership ? "ROYAL CLUB" : "WITH ROYAL CLUB"}</dt><dd>${money(member)}</dd></div>` : ""}</dl>
       <p class="muted">CAD · before HST</p>`
       }<details open><summary>What’s included</summary>${ticks(features)}</details>
       <button class="btn" type="button" data-action="package" data-value="${id}" aria-pressed="${selected}">${id === 4 ? "Request a quote" : "Book now →"}</button>
@@ -174,7 +174,7 @@ function packagePage() {
       <h1 tabindex="-1">${state.membership ? "Your Royal Club prices." : "A cleaner car. A few taps away."}</h1>
       <p class="subtitle">Mobile or in-shop · Kanata &amp; Ottawa</p></div>
     ${state.royalClubEnabled ? `<aside class="gold-card"><img src="assets/crown-teaser.svg" alt=""><h2>$15/year. Save up to $30 per car, with no mobile fee.</h2>
-      <p class="muted">${state.membership ? "Royal Club active · Your savings apply automatically." : "Already a member? Log in for your price."}</p></aside>` : ""}
+      <p class="muted">${state.membership ? "Royal Club active · Your savings apply automatically." : state.signedIn ? "No Royal Club membership on this email yet. Join during booking to unlock member prices." : "Already a member? Log in for your price."}</p></aside>` : ""}
     </div>${progress()}${config.demo ? '<p class="notice">Demo mode · Sample availability. No booking, payment, or message will be sent.</p>' : ""}
     <div class="cards">${cards}</div>
     <p id="status" role="status" class="notice error">${esc(state.error)}</p><div class="wide-footer"><div><p>${paymentNote()}</p><p class="muted">Kid-safe, low-scent products · Rain or shine · Prices in CAD, before HST</p></div>
