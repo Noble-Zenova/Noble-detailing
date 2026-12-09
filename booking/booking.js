@@ -162,7 +162,7 @@ function packagePage() {
           id === 4
               ? '<p class="gold-text">Personalised quote</p>'
               : `<dl class="prices">${state.membership ? "" : `<div><dt>REGULAR</dt><dd>${wasPrices[id] ? `<s class="was">${money(wasPrices[id])}</s> ` : ""}${money(regular)}</dd></div>`}
-        ${state.royalClubEnabled && (state.membership || member < regular) ? `<div class="gold-text"><dt>${state.membership ? "ROYAL CLUB" : "WITH ROYAL CLUB"}</dt><dd>${money(member)}</dd></div>` : ""}</dl>
+        ${state.royalClubEnabled && (state.membership || member < regular) ? `<div class="gold-text"><dt>${state.membership ? "ROYAL CLUB" : "WITH ROYAL CLUB MEMBERSHIP"}</dt><dd>${money(member)}</dd></div>` : ""}</dl>
       <p class="muted">CAD · before HST</p>`
       }<details open><summary>What’s included</summary>${ticks(features)}</details>
       <button class="btn" type="button" data-action="package" data-value="${id}" aria-pressed="${selected}">${id === 4 ? "Request a quote" : "Book now →"}</button>
