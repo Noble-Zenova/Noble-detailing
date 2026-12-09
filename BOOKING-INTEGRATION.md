@@ -32,6 +32,12 @@ Set `BOOKING_PAYMENTS_ENABLED=true` (with `STRIPE_SECRET_KEY` and `SITE_ORIGIN`)
 - Cancelling a booking paid online refunds it in full automatically. Rescheduling and cancelling free the old time slot and email both the owner and the customer.
 - Only bookings made after this release are in the reminder index, so earlier bookings get no automatic reminders.
 
+### Royal Club account
+
+- Signed-in customers open **My account** from the booking page header: email, membership status, renewal or end date, **Manage membership** and **Log out**.
+- **Manage membership** opens Stripe's customer portal (`/api/account/portal`), where members update their card, see receipts or cancel renewal. Before launch, open Stripe Dashboard → Settings → Billing → Customer portal in **live** mode and save it once. Turn off **Pause subscriptions** there: a paused plan still counts as active, so the member would keep the discount.
+- A cancelled renewal keeps the discount until the paid year ends.
+
 ## Booking and pricing rules
 
 - Package IDs remain stable. Visible order: Royal, Interior & Exterior, Interior, Ceramic, Paint Correction, Tire Swap.

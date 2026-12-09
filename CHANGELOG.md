@@ -1,3 +1,10 @@
+# Royal Club account — 10 December 2026
+
+1. ✅ **My account panel:** signed-in customers get a "My account" button (shown as "Royal Club · My account" for members) with their email, membership status and renewal or end date.
+2. ✅ ⚠️ **Manage membership:** opens Stripe's customer portal to update the card, see receipts or cancel renewal; it returns to the account panel. **Needs the Stripe customer portal saved once in live mode.**
+3. ✅ **Log out** ends the session on the server and clears the cookie.
+4. ✅ Royal Club step wording now says membership is billed separately from the detail, since the detail can be paid online.
+
 # Trello requirements — 9 December 2026
 
 1. ✅ **Royal Club perks:** no mobile fee for members; priority evening (4 PM+) and weekend booking (guests can book those up to 14 days ahead); corrected the "Save $30 on every detail" banner (Royal Full and Ceramic have no member discount).

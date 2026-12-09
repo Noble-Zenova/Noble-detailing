@@ -94,8 +94,9 @@ async function findSubscription(address) {
     }
     return null;
 }
-async function memberActive(session) {
-    if (!session?.verified || !session?.email) return false;
+// The member's active Royal Club subscription from Stripe, or null.
+async function memberSubscription(session) {
+    if (!session?.verified || !session?.email) return null;
     const members = store("members"),
         key = hash(session.email);
     const membership = await members.get(key, { type: "json" });
@@ -104,14 +105,27 @@ async function memberActive(session) {
         const sub = await stripe(
             "/subscriptions/" + encodeURIComponent(membership.subscription),
         );
-        if (sub.status === "active") return true;
+        if (sub.status === "active") return sub;
     }
     // The email is verified, so a payment made under it belongs to this member
     // even if checkout finished in another tab, browser or device.
     const subscription = await findSubscription(session.email);
-    if (!subscription) return false;
+    if (!subscription) return null;
     await members.setJSON(key, { subscription });
-    return true;
+    return await stripe("/subscriptions/" + encodeURIComponent(subscription));
+}
+async function memberActive(session) {
+    return !!(await memberSubscription(session));
+}
+function membershipSummary(sub) {
+    if (!sub) return null;
+    // Newer Stripe API versions keep the billing period on the subscription item.
+    const end = sub.current_period_end ?? sub.items?.data?.[0]?.current_period_end;
+    return {
+        active: true,
+        periodEnd: end ? end * 1000 : null,
+        renews: !sub.cancel_at_period_end && !sub.cancel_at,
+    };
 }
 async function refreshCheckout(session) {
     if (!session?.checkoutId) return;
@@ -482,7 +496,13 @@ export default async function handler(request, context) {
                 membershipActive: await memberActive(session),
             });
         }
-        if (!royalClubEnabled && (path.startsWith("/session/") || path.startsWith("/membership/")))
+        if (path === "/session/logout") {
+            if (session) await store("sessions").delete(session.id);
+            return json({ signedIn: false }, 200, {
+                "Set-Cookie": "noble_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0",
+            });
+        }
+        if (!royalClubEnabled && (path.startsWith("/session/") || path.startsWith("/membership/") || path.startsWith("/account")))
             fail("Royal Club is temporarily unavailable. You can still book as a guest.", 503);
         if (path === "/session/code") {
             const address = email(input.email);
@@ -543,6 +563,31 @@ export default async function handler(request, context) {
                 200,
                 { "Set-Cookie": cookie(created.token) },
             );
+        }
+        if (path === "/account") {
+            if (!session?.verified) fail("Please sign in again.", 401);
+            return json({
+                email: session.email,
+                membership: membershipSummary(await memberSubscription(session)),
+            });
+        }
+        if (path === "/account/portal") {
+            await rateLimit("portal:" + ip, 10, 3600);
+            if (!session?.verified) fail("Please sign in again.", 401);
+            const sub = await memberSubscription(session);
+            if (!sub) fail("There is no active Royal Club membership on this email.", 404);
+            const site = required("SITE_ORIGIN").replace(/\/$/, "");
+            let portal;
+            try {
+                // Stripe's own page lets members update their card, see receipts and cancel renewal.
+                portal = await stripe("/billing_portal/sessions", {
+                    customer: sub.customer,
+                    return_url: site + "/booking?account=1",
+                });
+            } catch {
+                fail(`Membership settings are unavailable right now. Please call ${PHONE}.`, 502);
+            }
+            return json({ portalUrl: portal.url });
         }
         if (path === "/membership/checkout") {
             await rateLimit("checkout:" + ip, 8, 3600);

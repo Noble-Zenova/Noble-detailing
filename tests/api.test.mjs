@@ -6,7 +6,7 @@ import { catalog } from '../netlify/functions/lib/rules.mjs';
 test('API verifies payments, enforces capacity, retries email safely, and delivers quotes', async () => {
   const originalFetch = globalThis.fetch, originalContext = globalThis.netlifyBlobsContext;
   const savedEnv = { ...process.env };
-  const objects = new Map(), messages = [], checkouts = [];
+  const objects = new Map(), messages = [], checkouts = [], portals = [];
   let version = 0, paymentComplete = false, rejectNextOwnerEmail = false;
   globalThis.netlifyBlobsContext = Buffer.from(JSON.stringify({ siteID: 'test-site', token: 'test-token', edgeURL: 'https://blobs.test', uncachedEdgeURL: 'https://blobs.test' })).toString('base64');
   Object.assign(process.env, { CONTEXT: 'test', ROYAL_CLUB_ENABLED: 'true', STRIPE_SECRET_KEY: 'sk_test_fake', RESEND_API_KEY: 're_fake', BOOKING_FROM_EMAIL: 'bookings@example.com', BOOKING_OWNER_EMAIL: 'owner@example.com', SITE_ORIGIN: 'https://noble.test' });
@@ -14,6 +14,7 @@ test('API verifies payments, enforces capacity, retries email safely, and delive
     const parsed = new URL(url), method = (options.method || 'GET').toUpperCase();
     if (parsed.hostname === 'blobs.test') {
       const key = parsed.pathname, current = objects.get(key), headers = new Headers(options.headers);
+      if (method === 'DELETE') { objects.delete(key); return new Response(null, { status: 204 }); }
       if (method === 'GET') return current ? new Response(current.body, { headers: { etag: current.etag } }) : new Response(null, { status: 404 });
       if ((headers.has('if-match') && headers.get('if-match') !== current?.etag) || (headers.get('if-none-match') === '*' && current)) return new Response(null, { status: 412 });
       const etag = String(++version);
@@ -21,12 +22,16 @@ test('API verifies payments, enforces capacity, retries email safely, and delive
       return new Response(null, { headers: { etag } });
     }
     if (parsed.hostname === 'api.stripe.com') {
+      if (method === 'POST' && parsed.pathname === '/v1/billing_portal/sessions') {
+        portals.push(new URLSearchParams(options.body));
+        return Response.json({ url: 'https://billing.stripe.com/p/session/test' });
+      }
       if (method === 'POST') {
         checkouts.push(new URLSearchParams(options.body));
         return Response.json({ id: 'cs_test_checkout', url: 'https://checkout.stripe.com/test' });
       }
       if (parsed.pathname.includes('/checkout/sessions/')) return Response.json({ status: paymentComplete ? 'complete' : 'open', payment_status: paymentComplete ? 'paid' : 'unpaid', amount_total: 1695, currency: 'cad', customer_email: 'test@example.com', subscription: 'sub_test' });
-      if (parsed.pathname.includes('/subscriptions/')) return Response.json({ status: 'active' });
+      if (parsed.pathname.includes('/subscriptions/')) return Response.json({ status: 'active', customer: 'cus_test', cancel_at_period_end: false, items: { data: [{ current_period_end: 1800000000 }] } });
       if (parsed.pathname === '/v1/customers') return Response.json({ data: paymentComplete && parsed.searchParams.get('email') === 'test@example.com' ? [{ id: 'cus_test' }] : [] });
       if (parsed.pathname === '/v1/subscriptions') return Response.json({ data: [{ id: 'sub_test', items: { data: [{ price: { unit_amount: 1695, currency: 'cad', recurring: { interval: 'year' } } }] } }] });
     }
@@ -82,6 +87,22 @@ test('API verifies payments, enforces capacity, retries email safely, and delive
     cookie = '';
     assert.deepEqual((await signIn()).body, { signedIn: true, membershipActive: true });
     messages.pop(); // drop the sign-in code email
+    // My account: membership status and Stripe's own page to update the card or cancel renewal.
+    assert.deepEqual((await call('/account', {})).body, { email: 'test@example.com', membership: { active: true, periodEnd: 1800000000000, renews: true } });
+    const portal = await call('/account/portal', {});
+    assert.equal(portal.body.portalUrl, 'https://billing.stripe.com/p/session/test');
+    assert.equal(portals[0].get('customer'), 'cus_test');
+    assert.equal(portals[0].get('return_url'), 'https://noble.test/booking?account=1');
+    const signedInCookie = cookie;
+    assert.deepEqual((await call('/session/logout', {})).body, { signedIn: false });
+    assert.equal(cookie, 'noble_session=');
+    cookie = signedInCookie; // the old cookie no longer works after log out
+    assert.equal((await call('/session')).body.signedIn, false);
+    assert.equal((await call('/account', {})).status, 401);
+    assert.equal((await call('/account/portal', {})).status, 401);
+    cookie = '';
+    assert.deepEqual((await signIn()).body, { signedIn: true, membershipActive: true });
+    messages.pop();
     rejectNextOwnerEmail = true;
     const thirdPayload = { ...input, vehicles: [...input.vehicles, ...input.vehicles], slotId: nextSlotId, idempotencyKey: 'third-booking-12345' };
     assert.equal((await call('/bookings', thirdPayload)).status, 503);

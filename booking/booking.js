@@ -402,7 +402,7 @@ function clubPage() {
       <strong class="gold-text">$15 / year + HST</strong>${ticks(benefits)}<hr>
       <p class="muted">Join today for $16.95 including HST.<br>Renews yearly. Cancel anytime.</p></div>
       ${btn("Join and save " + money(savings()), "join", true)}${btn("No thanks, continue", "skip-club")}
-      <p class="muted">Service payment is still due after your detail.</p>`,
+      <p class="muted">Membership is billed separately from your detail.</p>`,
     );
 }
 function paymentPage() {
@@ -412,7 +412,7 @@ function paymentPage() {
             "Your discount applies to this booking after membership is activated.",
         ) +
             `<div class="gold-card"><p class="eyebrow">ROYAL CLUB · ANNUAL</p><h2>$16.95 due today</h2><p class="muted">$15 membership + $1.95 HST</p></div>
-      <p class="muted">By joining, you authorise $16.95 today and yearly renewals. Your service is still paid after the detail.</p>
+      <p class="muted">By joining, you authorise $16.95 today and yearly renewals. Your detail is billed separately.</p>
       ${config.demo ? '<p class="notice">Demo payment. No card or wallet details are collected.</p>' : '<p class="muted">Card and supported wallets are handled by secure checkout.</p>'}
       ${btn(config.demo ? "Simulate Royal Club payment" : "Pay $16.95 & join Royal Club", "pay", true)}
       ${state.paymentStarted ? btn("Check membership payment", "verify-payment") : ""}
@@ -545,6 +545,62 @@ function confirmedPage() {
         false,
     );
 }
+function accountPage() {
+    const a = state.account;
+    if (!a) return panel(title("My account.", "Loading your details…"), "", false);
+    const m = a.membership;
+    const when = m?.periodEnd ? new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto", month: "long", day: "numeric", year: "numeric" }).format(new Date(m.periodEnd)) : "";
+    const status = !m
+        ? "<dd>No Royal Club membership on this email.</dd>"
+        : `<dd>Royal Club active</dd>${when ? `<dt>${m.renews ? "RENEWS" : "ENDS"}</dt><dd>${esc(when)}${m.renews ? " · $16.95 including HST" : " · Renewal cancelled"}</dd>` : ""}`;
+    return panel(
+        title("My account.", m ? "Your Royal Club savings apply automatically when you book with this email." : "Join Royal Club during your next booking to save up to $30 per car.") +
+            `<div class="gold-card"><dl><dt>EMAIL</dt><dd>${esc(a.email)}</dd><dt>MEMBERSHIP</dt>${status}</dl></div>
+      ${m ? btn("Manage membership", "account-portal", true) + '<p class="muted">Update your card, view receipts or cancel renewal on Stripe’s secure page.</p>' : ""}
+      <p class="muted">To reschedule or cancel an appointment, use the link in your booking confirmation email.</p>
+      ${btn("Back to booking", "close-account")}${btn("Log out", "logout")}`,
+        "",
+        false,
+    );
+}
+async function openAccount() {
+    state.screen = "account";
+    state.account = null;
+    state.error = "";
+    render(true);
+    await withRequest(async () => {
+        state.account = await api("/account", {});
+        state.membership = !!state.account.membership;
+        render(true);
+    }, (cause) => {
+        if (cause?.status === 401) {
+            state.signedIn = state.membership = false;
+            state.screen = "login";
+            render(true);
+            return "Please sign in again.";
+        }
+        return cause?.message || `We couldn’t load your account. Please call ${PHONE}.`;
+    });
+}
+async function openPortal() {
+    await withRequest(async () => {
+        const { portalUrl } = await api("/account/portal", {});
+        const target = url(portalUrl);
+        if (!target.startsWith("https://")) throw new Error("Invalid portal URL");
+        // Stripe's page can't run inside the website's booking frame.
+        (window.top || window).location.assign(target);
+        await new Promise(() => {});
+    }, (cause) => cause?.message || `Membership settings are unavailable right now. Please call ${PHONE}.`);
+}
+async function logout() {
+    await withRequest(async () => {
+        await api("/session/logout", {});
+        state.signedIn = state.membership = false;
+        state.account = null;
+        state.screen = "";
+        render(true);
+    }, "We couldn’t log you out. Please try again.");
+}
 function loginPage() {
     return panel(
         title(
@@ -565,7 +621,7 @@ function loginPage() {
 function render(focus = false) {
     const start = state.step === 1 && !state.screen;
     header.innerHTML = start
-        ? `<a class="link muted home" href="${esc(url(config.websiteUrl, "/"))}">← Back to website</a>${state.royalClubEnabled ? (state.signedIn && config.accountUrl ? link("My account", config.accountUrl) : btn(state.membership ? "Royal Club active" : "Member log in", "login")) : ""}`
+        ? `<a class="link muted home" href="${esc(url(config.websiteUrl, "/"))}">← Back to website</a>${state.royalClubEnabled ? (state.signedIn && config.accountUrl ? link("My account", config.accountUrl) : state.signedIn ? btn(state.membership ? "Royal Club · My account" : "My account", "account") : btn("Member log in", "login")) : ""}`
         : `<span class="muted region">Kanata &amp; Ottawa</span>${config.helpUrl ? link("Need help?", config.helpUrl, "_top") : btn("Need help?", "help")}`;
     const pages = [
         null,
@@ -586,6 +642,8 @@ function render(focus = false) {
               ? quoteDonePage()
               : state.screen === "login"
                 ? loginPage()
+                : state.screen === "account"
+                  ? accountPage()
                 : state.screen === "manage"
                   ? managePage()
                   : state.screen === "receipt"
@@ -1107,6 +1165,15 @@ document.addEventListener("click", async (event) => {
             return replaceControlFocus(action, value);
         case "login":
             return returnToOffer("login");
+        case "account":
+            return openAccount();
+        case "account-portal":
+            return openPortal();
+        case "close-account":
+            state.screen = "";
+            return go(state.step);
+        case "logout":
+            return logout();
         case "close-login":
             state.joining = false;
             return returnToOffer();
@@ -1222,7 +1289,7 @@ function clearParams() {
     for (const win of new Set([window, window.parent])) {
         try {
             const current = new URL(win.location.href);
-            for (const key of ["checkout", "checkout_cancelled", "manage"]) current.searchParams.delete(key);
+            for (const key of ["checkout", "checkout_cancelled", "manage", "account"]) current.searchParams.delete(key);
             win.history.replaceState(win.history.state, "", current.pathname + current.search + current.hash);
         } catch {}
     }
@@ -1232,10 +1299,13 @@ function handleReturnLinks() {
     const params = pageParams();
     const checkout = params.get("checkout"),
         cancelled = params.get("checkout_cancelled"),
-        manage = params.get("manage");
-    if (!checkout && !cancelled && !manage) return;
+        manage = params.get("manage"),
+        account = params.get("account");
+    if (!checkout && !cancelled && !manage && !account) return;
     clearParams();
     if (manage) return openManage(manage);
+    // Back from Stripe's membership page.
+    if (account) return state.signedIn ? openAccount() : undefined;
     const restored = restoreDraft();
     if (cancelled) {
         if (!restored) return go(1);

@@ -41,6 +41,10 @@ button:disabled { cursor:default; }
 .intro .subtitle { font-size:16px; color:var(--muted); }
 .gold-card { background:var(--gold-bg); border:1px solid var(--gold); border-radius:12px; padding:22px; display:grid; gap:10px; }
 .gold-card h2 { font-size:18px; }
+.gold-card dl { margin:0; display:grid; gap:4px; }
+.gold-card dt { color:var(--gold); font-size:11px; font-weight:700; margin-top:8px; }
+.gold-card dt:first-child { margin-top:0; }
+.gold-card dd { margin:0; overflow-wrap:anywhere; }
 .progress { display:grid; grid-template-columns:repeat(var(--step-count),minmax(0,1fr)); gap:8px; list-style:none; padding:0; }
 .progress li { min-width:0; font-size:12px; color:var(--muted); }
 .progress li::after { content:""; display:block; height:3px; background:var(--border); border-radius:8px; }
