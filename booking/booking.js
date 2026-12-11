@@ -1320,7 +1320,7 @@ function clearParams() {
     for (const win of new Set([window, window.parent])) {
         try {
             const current = new URL(win.location.href);
-            for (const key of ["checkout", "checkout_cancelled", "manage", "account"]) current.searchParams.delete(key);
+            for (const key of ["checkout", "checkout_cancelled", "manage", "account", "member"]) current.searchParams.delete(key);
             win.history.replaceState(win.history.state, "", current.pathname + current.search + current.hash);
         } catch {}
     }
@@ -1331,10 +1331,13 @@ function handleReturnLinks() {
     const checkout = params.get("checkout"),
         cancelled = params.get("checkout_cancelled"),
         manage = params.get("manage"),
-        account = params.get("account");
-    if (!checkout && !cancelled && !manage && !account) return;
+        account = params.get("account"),
+        member = params.get("member");
+    if (!checkout && !cancelled && !manage && !account && !member) return;
     clearParams();
     if (manage) return openManage(manage);
+    // "Member log in" in the site menu: sign in, or straight to My account when already signed in.
+    if (member) return !state.royalClubEnabled ? undefined : state.signedIn ? openAccount() : returnToOffer("login");
     // Back from Stripe's membership page.
     if (account) return state.signedIn ? openAccount() : undefined;
     const restored = restoreDraft();
