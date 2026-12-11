@@ -25,3 +25,16 @@
   to = "/booking"
   status = 301
   force = true
+
+# The old Services page is retired: prices live on the booking page.
+[[redirects]]
+  from = "/services.html"
+  to = "/booking"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/services"
+  to = "/booking"
+  status = 301
+  force = true
