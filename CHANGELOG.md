@@ -1,3 +1,9 @@
+# Client feedback — 12 December 2026
+
+1. ✅ **No payment choice when booking:** with `BOOKING_PAYMENTS_ENABLED` off (Netlify), the last step has no Pay now / Card on file; customers pay after the detail.
+2. ✅ **Cancel Royal Club on the site:** My account has Cancel membership (with a confirm step) and Keep my membership. Renewal stops; member prices continue until the paid year ends. The member and the owner get an email.
+3. ✅ The member banner links to "Manage or cancel membership".
+
 # Royal Club account — 10 December 2026
 
 1. ✅ **My account panel:** signed-in customers get a "My account" button (shown as "Royal Club · My account" for members) with their email, membership status and renewal or end date.

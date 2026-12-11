@@ -7,7 +7,7 @@ test('API verifies payments, enforces capacity, retries email safely, and delive
   const originalFetch = globalThis.fetch, originalContext = globalThis.netlifyBlobsContext;
   const savedEnv = { ...process.env };
   const objects = new Map(), messages = [], checkouts = [], portals = [];
-  let version = 0, paymentComplete = false, rejectNextOwnerEmail = false;
+  let version = 0, cancelAtPeriodEnd = false, paymentComplete = false, rejectNextOwnerEmail = false;
   globalThis.netlifyBlobsContext = Buffer.from(JSON.stringify({ siteID: 'test-site', token: 'test-token', edgeURL: 'https://blobs.test', uncachedEdgeURL: 'https://blobs.test' })).toString('base64');
   Object.assign(process.env, { CONTEXT: 'test', ROYAL_CLUB_ENABLED: 'true', STRIPE_SECRET_KEY: 'sk_test_fake', RESEND_API_KEY: 're_fake', BOOKING_FROM_EMAIL: 'bookings@example.com', BOOKING_OWNER_EMAIL: 'owner@example.com', SITE_ORIGIN: 'https://noble.test' });
   globalThis.fetch = async (url, options = {}) => {
@@ -26,12 +26,17 @@ test('API verifies payments, enforces capacity, retries email safely, and delive
         portals.push(new URLSearchParams(options.body));
         return Response.json({ url: 'https://billing.stripe.com/p/session/test' });
       }
+      if (method === 'POST' && parsed.pathname === '/v1/subscriptions/sub_test') {
+        const cancel = new URLSearchParams(options.body).get('cancel_at_period_end') === 'true';
+        cancelAtPeriodEnd = cancel;
+        return Response.json({ id: 'sub_test', status: 'active', customer: 'cus_test', cancel_at_period_end: cancel, items: { data: [{ current_period_end: 1800000000 }] } });
+      }
       if (method === 'POST') {
         checkouts.push(new URLSearchParams(options.body));
         return Response.json({ id: 'cs_test_checkout', url: 'https://checkout.stripe.com/test' });
       }
       if (parsed.pathname.includes('/checkout/sessions/')) return Response.json({ status: paymentComplete ? 'complete' : 'open', payment_status: paymentComplete ? 'paid' : 'unpaid', amount_total: 1695, currency: 'cad', customer_email: 'test@example.com', subscription: 'sub_test' });
-      if (parsed.pathname.includes('/subscriptions/')) return Response.json({ status: 'active', customer: 'cus_test', cancel_at_period_end: false, items: { data: [{ current_period_end: 1800000000 }] } });
+      if (parsed.pathname.includes('/subscriptions/')) return Response.json({ id: 'sub_test', status: 'active', customer: 'cus_test', cancel_at_period_end: cancelAtPeriodEnd, items: { data: [{ current_period_end: 1800000000 }] } });
       if (parsed.pathname === '/v1/customers') return Response.json({ data: paymentComplete && parsed.searchParams.get('email') === 'test@example.com' ? [{ id: 'cus_test' }] : [] });
       if (parsed.pathname === '/v1/subscriptions') return Response.json({ data: [{ id: 'sub_test', items: { data: [{ price: { unit_amount: 1695, currency: 'cad', recurring: { interval: 'year' } } }] } }] });
     }
@@ -93,6 +98,18 @@ test('API verifies payments, enforces capacity, retries email safely, and delive
     assert.equal(portal.body.portalUrl, 'https://billing.stripe.com/p/session/test');
     assert.equal(portals[0].get('customer'), 'cus_test');
     assert.equal(portals[0].get('return_url'), 'https://noble.test/booking?account=1');
+    // Cancelling stops renewal but keeps member prices until the paid year ends; it can be undone.
+    const cancelled = await call('/account/cancel', {});
+    assert.deepEqual(cancelled.body.membership, { active: true, periodEnd: 1800000000000, renews: false });
+    assert.match(messages.at(-2).subject, /membership is cancelled/);
+    assert.equal(messages.at(-2).to[0], 'test@example.com');
+    assert.match(messages.at(-2).text, /will not renew/);
+    assert.match(messages.at(-1).subject, /Royal Club cancelled/);
+    assert.equal((await call('/session')).body.membershipActive, true);
+    assert.equal((await call('/account', {})).body.membership.renews, false);
+    assert.equal((await call('/account/resume', {})).body.membership.renews, true);
+    assert.match(messages.at(-2).subject, /will renew/);
+    messages.splice(-4); // the cancel and resume emails
     const signedInCookie = cookie;
     assert.deepEqual((await call('/session/logout', {})).body, { signedIn: false });
     assert.equal(cookie, 'noble_session=');
@@ -100,6 +117,7 @@ test('API verifies payments, enforces capacity, retries email safely, and delive
     assert.equal((await call('/session')).body.signedIn, false);
     assert.equal((await call('/account', {})).status, 401);
     assert.equal((await call('/account/portal', {})).status, 401);
+    assert.equal((await call('/account/cancel', {})).status, 401);
     cookie = '';
     assert.deepEqual((await signIn()).body, { signedIn: true, membershipActive: true });
     messages.pop();

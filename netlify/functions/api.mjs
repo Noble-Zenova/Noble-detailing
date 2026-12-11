@@ -571,6 +571,40 @@ export default async function handler(request, context) {
                 membership: membershipSummary(await memberSubscription(session)),
             });
         }
+        if (path === "/account/cancel" || path === "/account/resume") {
+            await rateLimit("membership-change:" + ip, 10, 3600);
+            if (!session?.verified) fail("Please sign in again.", 401);
+            const sub = await memberSubscription(session);
+            if (!sub) fail("There is no active Royal Club membership on this email.", 404);
+            const cancel = path === "/account/cancel";
+            // Cancelling stops the renewal; benefits stay until the paid year ends.
+            const updated = await stripe(
+                "/subscriptions/" + encodeURIComponent(sub.id),
+                { cancel_at_period_end: String(cancel) },
+                `club-${cancel ? "cancel" : "resume"}-${sub.id}-${Date.now()}`,
+            );
+            const summary = membershipSummary(updated);
+            const until = summary.periodEnd
+                ? new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto", month: "long", day: "numeric", year: "numeric" }).format(new Date(summary.periodEnd))
+                : "the end of your paid year";
+            const key = `club-${cancel ? "cancelled" : "resumed"}-${sub.id}-${summary.periodEnd}`;
+            await sendMail(
+                cancel ? "Your Royal Club membership is cancelled" : "Your Royal Club membership will renew",
+                cancel
+                    ? `Hello,\n\nYour Royal Club membership is cancelled and will not renew. You keep your member prices until ${until}. You will not be charged again.\n\nChanged your mind? Sign in at ${siteOrigin()}/booking and open My account.\n\nNoble Detailing`
+                    : `Hello,\n\nYour Royal Club membership is active again and renews on ${until} for $16.95 including HST.\n\nNoble Detailing`,
+                key + "-customer",
+                session.email,
+            );
+            await sendMail(
+                `Royal Club ${cancel ? "cancelled" : "renewal restored"} · ${session.email}`,
+                `${session.email} ${cancel ? "cancelled their Royal Club membership. Member prices continue until" : "restored their Royal Club renewal. Next renewal:"} ${until}.`,
+                key + "-owner",
+                undefined,
+                session.email,
+            );
+            return json({ email: session.email, membership: summary });
+        }
         if (path === "/account/portal") {
             await rateLimit("portal:" + ip, 10, 3600);
             if (!session?.verified) fail("Please sign in again.", 401);

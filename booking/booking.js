@@ -174,7 +174,7 @@ function packagePage() {
       <h1 tabindex="-1">${state.membership ? "Your Royal Club prices." : "A cleaner car. A few taps away."}</h1>
       <p class="subtitle">Mobile or in-shop · Kanata &amp; Ottawa</p></div>
     ${state.royalClubEnabled ? `<aside class="gold-card"><img src="assets/crown-teaser.svg" alt=""><h2>$15/year. Save up to $30 per car, with no mobile fee.</h2>
-      <p class="muted">${state.membership ? "Royal Club active · Your savings apply automatically." : state.signedIn ? "No Royal Club membership on this email yet. Join during booking to unlock member prices." : "Already a member? Log in for your price."}</p></aside>` : ""}
+      <p class="muted">${state.membership ? 'Royal Club active · Your savings apply automatically. <button class="link" type="button" data-action="account">Manage or cancel membership</button>' : state.signedIn ? "No Royal Club membership on this email yet. Join during booking to unlock member prices." : "Already a member? Log in for your price."}</p></aside>` : ""}
     </div>${progress()}${config.demo ? '<p class="notice">Demo mode · Sample availability. No booking, payment, or message will be sent.</p>' : ""}
     <div class="cards">${cards}</div>
     <p id="status" role="status" class="notice error">${esc(state.error)}</p><div class="wide-footer"><div><p>${paymentNote()}</p><p class="muted">Kid-safe, low-scent products · Rain or shine · Prices in CAD, before HST</p></div>
@@ -555,8 +555,15 @@ function accountPage() {
         : `<dd>Royal Club active</dd>${when ? `<dt>${m.renews ? "RENEWS" : "ENDS"}</dt><dd>${esc(when)}${m.renews ? " · $16.95 including HST" : " · Renewal cancelled"}</dd>` : ""}`;
     return panel(
         title("My account.", m ? "Your Royal Club savings apply automatically when you book with this email." : "Join Royal Club during your next booking to save up to $30 per car.") +
+            (state.notice ? `<p class="notice" role="status">✓ ${esc(state.notice)}</p>` : "") +
             `<div class="gold-card"><dl><dt>EMAIL</dt><dd>${esc(a.email)}</dd><dt>MEMBERSHIP</dt>${status}</dl></div>
-      ${m ? btn("Manage membership", "account-portal", true) + '<p class="muted">Update your card, view receipts or cancel renewal on Stripe’s secure page.</p>' : ""}
+      ${!m ? "" : state.confirmCancel
+          ? `<div class="gold-card"><strong>Cancel your Royal Club membership?</strong><p>You keep your member prices until ${esc(when || "the end of your paid year")}. You won’t be charged again.</p></div>
+      ${btn("Yes, cancel my membership", "account-cancel-confirm", true)}${btn("Keep my membership", "account-cancel-back")}`
+          : m.renews
+            ? btn("Cancel membership", "account-cancel")
+            : `<p class="muted">Your membership is cancelled. Member prices continue until ${esc(when || "the end of your paid year")}.</p>${btn("Keep my membership", "account-resume", true)}`}
+      ${m && !state.confirmCancel ? btn("Update card or view receipts", "account-portal") : ""}
       <p class="muted">To reschedule or cancel an appointment, use the link in your booking confirmation email.</p>
       ${btn("Back to booking", "close-account")}${btn("Log out", "logout")}`,
         "",
@@ -566,6 +573,8 @@ function accountPage() {
 async function openAccount() {
     state.screen = "account";
     state.account = null;
+    state.confirmCancel = false;
+    state.notice = "";
     state.error = "";
     render(true);
     await withRequest(async () => {
@@ -581,6 +590,17 @@ async function openAccount() {
         }
         return cause?.message || `We couldn’t load your account. Please call ${PHONE}.`;
     });
+}
+async function changeMembership(action) {
+    await withRequest(async () => {
+        state.account = await api("/account/" + action, {});
+        state.membership = !!state.account.membership;
+        state.confirmCancel = false;
+        state.notice = action === "cancel"
+            ? "Your membership is cancelled. A confirmation email is on its way."
+            : "Your membership will renew. A confirmation email is on its way.";
+        render(true);
+    }, (cause) => cause?.message || `We couldn’t change your membership. Please call ${PHONE}.`);
 }
 async function openPortal() {
     await withRequest(async () => {
@@ -1167,6 +1187,17 @@ document.addEventListener("click", async (event) => {
             return returnToOffer("login");
         case "account":
             return openAccount();
+        case "account-cancel":
+            state.confirmCancel = true;
+            state.notice = "";
+            return render(true);
+        case "account-cancel-back":
+            state.confirmCancel = false;
+            return render(true);
+        case "account-cancel-confirm":
+            return changeMembership("cancel");
+        case "account-resume":
+            return changeMembership("resume");
         case "account-portal":
             return openPortal();
         case "close-account":
