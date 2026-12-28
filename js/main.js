@@ -231,11 +231,16 @@ function initCleanCalculator() {
   const totalDisplay = document.getElementById('summaryTotal');
   const bookBtn = document.getElementById('calcBookTrigger');
 
-  const multipliers = { sedan: 1.0, suv: 1.2, truck: 1.35, exotic: 1.5 };
+  const multipliers = { sedan: 1.0, suv: 1.2, suv7: 1.2, truck: 1.35, van: 1.35, exotic: 1.5 };
+  // Flat size extras charged by the booking page (vehicles in booking/catalog.js).
+  // Used for tiers marked data-booking-sizes. Supercars book as a sedan / coupe.
+  const bookingSizeFees = { sedan: 0, suv: 0, suv7: 29, truck: 19, van: 29, exotic: 0 };
   const vehicleLabels = {
     sedan: 'Sedan / Coupe',
-    suv: 'SUV / Crossover',
-    truck: 'Truck / Large Van',
+    suv: '5-Seat SUV',
+    suv7: '7–8 Seat SUV',
+    truck: 'Pickup Truck',
+    van: 'Van',
     exotic: 'Exotic / Supercar'
   };
 
@@ -269,8 +274,10 @@ function initCleanCalculator() {
   });
 
   function recalc() {
-    const mult = multipliers[currentVehicle] || 1.0;
-    const baseVehiclePrice = Math.round(currentTierPrice * mult);
+    const tier = document.querySelector('input[name="clean_tier"]:checked');
+    const baseVehiclePrice = tier && tier.hasAttribute('data-booking-sizes')
+      ? currentTierPrice + (bookingSizeFees[currentVehicle] || 0)
+      : Math.round(currentTierPrice * (multipliers[currentVehicle] || 1.0));
     
     let addonsTotal = 0;
     addonInputs.forEach(chk => {
