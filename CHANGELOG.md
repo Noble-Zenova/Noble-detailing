@@ -1,3 +1,12 @@
+# Interior package name and price — 28 December 2026
+
+1. "Interior & Basic Exterior" is now "Interior Rescue & Gloss Wash" on the home and services pages, the same name as the booking page.
+2. Its price is $229 on the home page and in the price calculator (was $199), with "$199 with Royal Club membership" beside it, linked to the booking page, where people join.
+3. "Permanent hydrophobic" is now "Long-lasting hydrophobic".
+4. "Hot-water extraction" is now "shampoo extraction" on the home and services pages.
+
+Not changed: the booking page (it already charged $229, and $199 for members) and all other prices.
+
 # Web address and shop details — 28 December 2026
 
 1. Web address changed from nobledetailing.ca to noble-detailing.ca in all 21 places.

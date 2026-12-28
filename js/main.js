@@ -240,8 +240,8 @@ function initCleanCalculator() {
   };
 
   let currentVehicle = 'sedan';
-  let currentTierPrice = 199;
-  let currentTierTitle = 'Interior & Basic Exterior Detail';
+  let currentTierPrice = 229;
+  let currentTierTitle = 'Interior Rescue & Gloss Wash';
 
   vehicleBtns.forEach(btn => {
     btn.addEventListener('click', () => {
@@ -258,7 +258,7 @@ function initCleanCalculator() {
       const parent = radio.closest('.tier-item-radio');
       if (parent) parent.classList.add('selected');
 
-      currentTierPrice = parseFloat(radio.getAttribute('data-price')) || 199;
+      currentTierPrice = parseFloat(radio.getAttribute('data-price')) || 229;
       currentTierTitle = radio.getAttribute('data-name') || 'Detailing Tier';
       recalc();
     });
