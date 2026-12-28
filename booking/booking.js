@@ -14,7 +14,7 @@ const stepNames = [
     "Confirm",
 ];
 const { packages, vehicles, extras, sizeFee, extraMax, slotCapacity, mobileServiceAvailable } = window.NOBLE_CATALOG;
-const shop = "138 Wescar Lane, Unit 2, Kanata";
+const shop = "138 Wescar Lane, Unit 2, Carp, Ontario";
 const directions = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(shop);
 const PHONE = "+1 (613) 879-9461";
 // Online payment (pay now or card on file) is on when the server says so.
@@ -186,8 +186,8 @@ function promise() {
     const atShop =
         state.step === 3 && state.location === "shop" && !state.screen;
     return `<aside class="promise"><p class="eyebrow">THE NOBLE STANDARD</p>
-    <h2>${atShop ? "A premium detail.<br>At our Kanata shop." : "Premium care.<br>On your terms."}</h2>
-    <p class="description">${atShop ? shop : "At your driveway or our Kanata shop.<br>A fresh start for every journey."}</p><hr>
+    <h2>${atShop ? "A premium detail.<br>At our Carp shop." : "Premium care.<br>On your terms."}</h2>
+    <p class="description">${atShop ? shop : "At your driveway or our Carp shop.<br>A fresh start for every journey."}</p><hr>
     ${state.paymentsEnabled ? '<strong>Pay now or save a card.</strong><p class="muted">Choose your service. Pick a time.<br>A saved card is charged after your detail.</p>' : '<strong>No card needed to book.</strong><p class="muted">Choose your service. Pick a time.<br>Pay after your detail.</p>'}
     <div class="box">${ticks(["Kid-safe, low-scent products", "Rain or shine", shop])}</div></aside>`;
 }
@@ -278,7 +278,7 @@ function locationPage() {
         return panel(
             title("See you at the shop.", "A premium detail. No mobile fee.") +
                 (!mobileServiceAvailable() ? '<p class="notice">Mobile service is unavailable until April 15, 2027 due to severe weather. We recommend booking at our shop.</p>' : "") + locationOptions +
-                `<div class="box stack"><p class="muted">KANATA</p><h2>138 Wescar Lane</h2><p>Unit 2</p>
+                `<div class="box stack"><p class="muted">CARP, ONTARIO</p><h2>138 Wescar Lane</h2><p>Unit 2</p>
       <p class="muted">3 min from Tanger Outlets<br>8 min from Canadian Tire Centre</p>${link("Get directions ↗", directions, "_blank")}</div>
       <p class="muted">Standard arrivals daily · 9:30 AM–6:00 PM</p>`,
             footer(),
@@ -473,7 +473,7 @@ function reviewPage() {
     <dl class="box summary">
       ${row("YOUR PACKAGE", state.cars.map((item) => esc(packages[item.packageId][0])).join("<br>"), 1)}
       ${row("VEHICLE", state.cars.map((item) => esc(item.model + " · " + vehicles[item.vehicleType][0])).join("<br>"), 2)}
-      ${row("LOCATION", esc(state.location === "mobile" ? "Mobile · " + state.cars.length + (state.cars.length === 1 ? " car" : " cars") : "Shop · Kanata") + "<br>" + esc(serviceAddress()), 3)}
+      ${row("LOCATION", esc(state.location === "mobile" ? "Mobile · " + state.cars.length + (state.cars.length === 1 ? " car" : " cars") : "Shop · Carp") + "<br>" + esc(serviceAddress()), 3)}
       ${row("WHEN", esc(appointment()), 4)}
       ${row("YOUR DETAILS", esc(state.contact.fullName + " · " + state.contact.email), 5)}
       ${row("ADD-ONS", selected.map(esc).join("<br>") || "None selected", 7)}
@@ -534,7 +534,7 @@ function confirmedPage() {
           )
           .join("")}</dl></div>
     <h2>${esc(appointment())}</h2>
-    <p>${r.pending ? "Requested service location:" : state.location === "mobile" ? "We’re coming to you at:" : "Your Kanata shop appointment:"}<br>${esc(serviceAddress())}</p>
+    <p>${r.pending ? "Requested service location:" : state.location === "mobile" ? "We’re coming to you at:" : "Your Carp shop appointment:"}<br>${esc(serviceAddress())}</p>
     ${state.location === "mobile" ? '<p class="muted">Please make space in the driveway and remove valuables.</p>' : link("Get directions ↗", directions, "_blank")}
     <p class="muted">${config.demo ? "No appointment was reserved and no email or text was sent." : "Your booking reference is " + esc(r.reference) + "."}</p>
     ${url(r.calendarUrl) ? link("Add to calendar", r.calendarUrl) : config.demo ? btn("Add sample to calendar", "calendar", true) : ""}

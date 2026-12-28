@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://nobledetailing.ca/sitemap.xml
+Sitemap: https://noble-detailing.ca/sitemap.xml

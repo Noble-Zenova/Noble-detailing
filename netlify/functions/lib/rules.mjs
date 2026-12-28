@@ -1,6 +1,6 @@
 import catalog from '../../../booking/catalog.js';
 export { catalog };
-export const shop = '138 Wescar Lane, Unit 2, Kanata';
+export const shop = '138 Wescar Lane, Unit 2, Carp, Ontario';
 export function fail(message, status = 400) { throw Object.assign(new Error(message), { status }); }
 export function text(value, max = 300, required = true) {
   if (typeof value !== 'string' || value.length > max || (required && !value.trim())) fail('Please complete all required fields.');

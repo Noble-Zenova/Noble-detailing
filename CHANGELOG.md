@@ -1,3 +1,14 @@
+# Web address and shop details — 28 December 2026
+
+1. Web address changed from nobledetailing.ca to noble-detailing.ca in all 21 places.
+2. Mobile detailing removed from the main pages, including one home page review that described a home visit.
+3. Shop address (138 Wescar Lane, Unit 2, Carp, Ontario) and "Serving Kanata, Stittsville and Ottawa" added to every page footer, the home and contact pages, and the business data Google reads.
+4. Towns added to page titles and descriptions; booking page added to the sitemap.
+5. CQuartz UK 3.0 changed to CQuartz UK 4.0 on the home and services pages.
+6. Booking form and emails: shop address changed from Kanata to Carp, and CQuartz UK 3.0 to 4.0 (wording only).
+
+Not changed: prices, how booking works, and the mobile option in the booking form (it reopens on 15 April 2027, as before).
+
 # Client feedback — 12 December 2026
 
 1. ✅ **No payment choice when booking:** with `BOOKING_PAYMENTS_ENABLED` off (Netlify), the last step has no Pay now / Card on file; customers pay after the detail.
