@@ -5,8 +5,9 @@
 3. Shop address (138 Wescar Lane, Unit 2, Carp, Ontario) and "Serving Kanata, Stittsville and Ottawa" added to every page footer, the home and contact pages, and the business data Google reads.
 4. Towns added to page titles and descriptions; booking page added to the sitemap.
 5. CQuartz UK 3.0 changed to CQuartz UK 4.0 on the home and services pages.
+6. Booking form and emails: shop address changed from Kanata to Carp, and CQuartz UK 3.0 to 4.0 (wording only).
 
-Not changed: prices and the booking system. The booking form still says Kanata, CQuartz UK 3.0 and offers mobile detailing until the owner decides.
+Not changed: prices, how booking works, and the mobile option in the booking form (it reopens on 15 April 2027, as before).
 
 # Client feedback — 12 December 2026
 
