@@ -231,17 +231,24 @@ function initCleanCalculator() {
   const totalDisplay = document.getElementById('summaryTotal');
   const bookBtn = document.getElementById('calcBookTrigger');
 
-  const multipliers = { sedan: 1.0, suv: 1.2, truck: 1.35, exotic: 1.5 };
+  // Flat size extras charged by the booking page (sizeFee in booking/catalog.js), picked
+  // by a tier's data-size-fees. Supercars book as a sedan / coupe.
+  const sizeFees = {
+    detailing: { sedan: 0, suv: 0, suv7: 29, truck: 19, van: 29, exotic: 0 },
+    ceramic: { sedan: 0, suv: 59, suv7: 59, truck: 99, van: 99, exotic: 0 }
+  };
   const vehicleLabels = {
     sedan: 'Sedan / Coupe',
-    suv: 'SUV / Crossover',
-    truck: 'Truck / Large Van',
+    suv: '5-Seat SUV',
+    suv7: '7–8 Seat SUV',
+    truck: 'Pickup Truck',
+    van: 'Van',
     exotic: 'Exotic / Supercar'
   };
 
   let currentVehicle = 'sedan';
-  let currentTierPrice = 199;
-  let currentTierTitle = 'Interior & Basic Exterior Detail';
+  let currentTierPrice = 229;
+  let currentTierTitle = 'Interior Rescue & Gloss Wash';
 
   vehicleBtns.forEach(btn => {
     btn.addEventListener('click', () => {
@@ -258,7 +265,7 @@ function initCleanCalculator() {
       const parent = radio.closest('.tier-item-radio');
       if (parent) parent.classList.add('selected');
 
-      currentTierPrice = parseFloat(radio.getAttribute('data-price')) || 199;
+      currentTierPrice = parseFloat(radio.getAttribute('data-price')) || 229;
       currentTierTitle = radio.getAttribute('data-name') || 'Detailing Tier';
       recalc();
     });
@@ -269,8 +276,9 @@ function initCleanCalculator() {
   });
 
   function recalc() {
-    const mult = multipliers[currentVehicle] || 1.0;
-    const baseVehiclePrice = Math.round(currentTierPrice * mult);
+    const tier = document.querySelector('input[name="clean_tier"]:checked');
+    const fees = tier && sizeFees[tier.getAttribute('data-size-fees')];
+    const baseVehiclePrice = currentTierPrice + ((fees && fees[currentVehicle]) || 0);
     
     let addonsTotal = 0;
     addonInputs.forEach(chk => {

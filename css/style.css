@@ -954,6 +954,16 @@ main > .section-space:first-of-type {
   color: var(--text-muted);
 }
 
+.member-price {
+  display: inline-block;
+  margin-top: 0.35rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--accent-gold);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .package-item-list {
   list-style: none;
   display: flex;
@@ -990,7 +1000,7 @@ main > .section-space:first-of-type {
 
 .vehicle-selector-row {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 0.8rem;
   margin-bottom: 2rem;
 }
