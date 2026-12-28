@@ -4,8 +4,9 @@
 2. Its price is $229 on the home page and in the price calculator (was $199), with "$199 with Royal Club membership" beside it, linked to the booking page, where people join.
 3. "Permanent hydrophobic" is now "Long-lasting hydrophobic".
 4. "Hot-water extraction" is now "shampoo extraction" on the home and services pages.
+5. Clay bar removed from the Ceramic Coating package and clay treatment removed from the Noble Royal package, on the home, services and booking pages and in the price calculator. The "Clay treatment + wax" add-on stays.
 
-Not changed: the booking page (it already charged $229, and $199 for members) and all other prices.
+Not changed: all other prices. The booking page already charged $229, and $199 for members. Booking emails never mentioned clay.
 
 # Web address and shop details — 28 December 2026
 
