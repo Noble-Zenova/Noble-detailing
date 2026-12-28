@@ -1,3 +1,11 @@
+# Facebook tracking and mobile season — 28 December 2026
+
+1. Meta Pixel removed from the website code, because Netlify already adds the same pixel (1655673162287217) to every page and visits were counted twice. **Keep the Netlify snippet: it is now the only copy.**
+2. The booking form's frame no longer counts the same visit again on the booking page.
+3. Home, About and Contact pages now say detailing is done at the Carp shop all year, and at the customer's address from April 15 to November 20.
+
+Not changed: how the booking form works, and all prices.
+
 # Interior package name and price — 28 December 2026
 
 1. "Interior & Basic Exterior" is now "Interior Rescue & Gloss Wash" on the home and services pages, the same name as the booking page.

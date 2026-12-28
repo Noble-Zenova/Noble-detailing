@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <title>Book your detail | Noble</title>
+  <!-- Netlify adds the Meta Pixel to every page. Inside booking.html this frame would count
+       the same visit again, so turn the pixel off here and leave it to the parent page. -->
+  <script>if (window.top !== window.self) window.fbq = function () {};</script>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="booking.css">
   <script src="config.js" defer></script>
