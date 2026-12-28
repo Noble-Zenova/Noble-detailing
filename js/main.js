@@ -231,10 +231,8 @@ function initCleanCalculator() {
   const totalDisplay = document.getElementById('summaryTotal');
   const bookBtn = document.getElementById('calcBookTrigger');
 
-  const multipliers = { sedan: 1.0, suv: 1.2, suv7: 1.2, truck: 1.35, van: 1.35, exotic: 1.5 };
   // Flat size extras charged by the booking page (sizeFee in booking/catalog.js), picked
-  // by a tier's data-size-fees. Supercars book as a sedan / coupe. Tiers without
-  // data-size-fees are not in booking and use the multipliers above.
+  // by a tier's data-size-fees. Supercars book as a sedan / coupe.
   const sizeFees = {
     detailing: { sedan: 0, suv: 0, suv7: 29, truck: 19, van: 29, exotic: 0 },
     ceramic: { sedan: 0, suv: 59, suv7: 59, truck: 99, van: 99, exotic: 0 }
@@ -280,9 +278,7 @@ function initCleanCalculator() {
   function recalc() {
     const tier = document.querySelector('input[name="clean_tier"]:checked');
     const fees = tier && sizeFees[tier.getAttribute('data-size-fees')];
-    const baseVehiclePrice = fees
-      ? currentTierPrice + (fees[currentVehicle] || 0)
-      : Math.round(currentTierPrice * (multipliers[currentVehicle] || 1.0));
+    const baseVehiclePrice = currentTierPrice + ((fees && fees[currentVehicle]) || 0);
     
     let addonsTotal = 0;
     addonInputs.forEach(chk => {

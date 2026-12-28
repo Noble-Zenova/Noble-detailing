@@ -5,7 +5,9 @@
 3. "Permanent hydrophobic" is now "Long-lasting hydrophobic".
 4. "Hot-water extraction" is now "shampoo extraction" on the home and services pages.
 5. Clay bar removed from the Ceramic Coating package and clay treatment removed from the Noble Royal package, on the home, services and booking pages and in the price calculator. The "Clay treatment + wax" add-on stays.
-6. Price calculator: package prices now use the booking page's size extras. Interior Rescue & Gloss Wash and Noble Royal: pickup truck +$19, 7–8 seat SUV and van +$29, others +$0. Ceramic Coating: SUVs +$59, truck and van +$99, others +$0. Supercars show the sedan price. The 2 Step Mirror Finish is not in booking and is unchanged. The SUV and truck/van buttons are split to match booking.
+6. Price calculator: package prices now use the booking page's size extras. Interior Rescue & Gloss Wash and Noble Royal: pickup truck +$19, 7–8 seat SUV and van +$29, others +$0. Ceramic Coating: SUVs +$59, truck and van +$99, others +$0. Supercars show the sedan price. The SUV and truck/van buttons are split to match booking.
+7. Calculator add-ons now use the booking prices: engine bay $39 (was $45) and pet hair $39 (was $35).
+8. The 2 Step Mirror Finish ($899) is removed from the price calculator and the services page.
 
 Not changed: all other prices. The booking page already charged $229, and $199 for members. Booking emails never mentioned clay.
 
