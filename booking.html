@@ -50,6 +50,9 @@
   <!-- Stylesheet -->
   <link rel="stylesheet" href="css/style.css" />
   <link rel="stylesheet" href="css/booking-integration.css" />
+  <!-- Netlify adds the Meta Pixel just before the closing head tag. Private links (?manage=, ?checkout=)
+       hold secret tokens and the pixel reports the page URL, so turn it off there. Keep this script above it. -->
+  <script>if (/[?&](manage|checkout)=/.test(location.search)) window.fbq = function () {};</script>
 </head>
 
 <body>

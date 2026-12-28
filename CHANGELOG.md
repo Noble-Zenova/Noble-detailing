@@ -3,6 +3,8 @@
 1. Meta Pixel removed from the website code, because Netlify already adds the same pixel (1655673162287217) to every page and visits were counted twice. **Keep the Netlify snippet: it is now the only copy.**
 2. The booking form's frame no longer counts the same visit again on the booking page.
 3. Home, About and Contact pages now say detailing is done at the Carp shop all year, and at the customer's address from April 15 to November 20.
+4. Private booking links (manage and checkout) are no longer sent to Meta. The Netlify copy of the pixel did not skip them.
+5. Google rating on the home page changed from 4.9 to 5.0, to match the Google profile (5.0 from 143 reviews on 28 December 2026) and the About page.
 
 Not changed: how the booking form works, and all prices.
 
