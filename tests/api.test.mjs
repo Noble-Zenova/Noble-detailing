@@ -85,7 +85,7 @@ test('API verifies payments, enforces capacity, retries email safely, and delive
     paymentComplete = true;
     assert.equal((await call('/session')).body.membershipActive, true);
     const member = await call('/bookings', { ...input, idempotencyKey: 'second-booking-12345' });
-    assert.equal(member.body.total, 239);
+    assert.equal(member.body.total, 209);
     assert.equal(member.body.membershipActive, true);
     // Paid in another tab or device: a fresh sign-in still finds the membership in Stripe.
     for (const key of objects.keys()) if (key.includes('members')) objects.delete(key);

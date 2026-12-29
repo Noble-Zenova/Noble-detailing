@@ -1,3 +1,10 @@
+# Royal Club sign-up page — 29 December 2026
+
+1. ✅ **Join without booking:** new `/royal-club` page (perks, then details, then Stripe). Linked from the menu, home page and booking page.
+2. ✅ **Emails:** the member gets a welcome email and the owner is told about every new member, including people who join while booking.
+3. ✅ ⚠️ **Member prices are now $30 off every bookable package.** Changed: Royal Full $239 → $209, Ceramic $299 → $269, Tire Swap $49 → $39 for members. Regular prices are unchanged.
+4. ✅ **Mobile fee** is $39 (was $29). Mobile stays unavailable until April 15, 2027.
+
 # Client feedback — 12 December 2026
 
 1. ✅ **No payment choice when booking:** with `BOOKING_PAYMENTS_ENABLED` off (Netlify), the last step has no Pay now / Card on file; customers pay after the detail.

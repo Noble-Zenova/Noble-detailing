@@ -5,10 +5,10 @@ const NobleCatalog = (() => {
   const packages = [
     ['Deep Interior Detail', 'A fresh start for your cabin.', 189, 159, ['Full interior vacuum, including seats and crevices', 'Steam cleaning of interior surfaces', 'Fabric shampoo and extraction', 'Dashboard, console and door panel cleaning', 'Interior windows and mirrors', 'Interior finishing and final inspection']],
     ['Interior Rescue & Gloss Wash', 'Deep interior care with a clean, glossy exterior.', 229, 199, ['Everything in Deep Interior Detail', 'Exterior foam and gentle hand wash', 'Wheels and tires cleaned', 'Tire dressing for a fresh finish', 'Exterior glass cleaned', 'Hand drying and final inspection']],
-    ['Noble Royal Full Package', 'Our signature full interior and exterior treatment.', 239, 239, ['Full interior vacuum, steam cleaning and shampoo', 'Dashboard, console, door panels and interior glass', 'Full exterior hand wash, wheels and tires', 'Clay treatment to remove bonded contamination', 'Protective wax finish', 'Premium-quality products throughout', '1-week guarantee']],
-    ['Ceramic Coating', 'Triple foam bath and CarPro CQuartz UK 3.0 ceramic coating.', 299, 299, ['Triple foam bath', 'Decon wash with iron remover', 'Clay bar treatment', 'CarPro CQuartz UK 3.0 ceramic coating', 'Lasts 3–5 years', '3-year warranty from Noble Detailing', 'Hydrophobic finish that repels water']],
+    ['Noble Royal Full Package', 'Our signature full interior and exterior treatment.', 239, 209, ['Full interior vacuum, steam cleaning and shampoo', 'Dashboard, console, door panels and interior glass', 'Full exterior hand wash, wheels and tires', 'Clay treatment to remove bonded contamination', 'Protective wax finish', 'Premium-quality products throughout', '1-week guarantee']],
+    ['Ceramic Coating', 'Triple foam bath and CarPro CQuartz UK 3.0 ceramic coating.', 299, 269, ['Triple foam bath', 'Decon wash with iron remover', 'Clay bar treatment', 'CarPro CQuartz UK 3.0 ceramic coating', 'Lasts 3–5 years', '3-year warranty from Noble Detailing', 'Hydrophobic finish that repels water']],
     ['Paint Correction', 'A personalised plan for your paintwork.', null, null, ['Assessment of swirls, scratches and fading', 'Correction plan tailored to paint condition', 'Machine correction suited to your vehicle', 'Gloss refinement and final inspection', 'Personalised quote before work begins']],
-    ['Mobile Tire Swap (on-rim)', 'Seasonal change at your driveway.', 69, 49, ['Swap your mounted seasonal wheels', 'Wheel torque check', 'Tire pressure check and adjustment', 'Final safety check', 'Mobile service at your address']],
+    ['Mobile Tire Swap (on-rim)', 'Seasonal change at your driveway.', 69, 39, ['Swap your mounted seasonal wheels', 'Wheel torque check', 'Tire pressure check and adjustment', 'Final safety check', 'Mobile service at your address']],
   ];
   const vehicles = [['Sedan / coupe', 'Up to 4 seat areas', 0], ['Truck', 'Pickup truck', 19], ['7–8 seater SUV', '3-row SUV', 29], ['Van', 'Minivan or full-size van', 29], ['SUV', '5-seat SUV', 0], ['Boat', 'Ceramic coating only · final price depends on size', 0]];
   const extras = [
@@ -30,6 +30,9 @@ const NobleCatalog = (() => {
   ];
   const sizeFee = item => item.packageId === 5 ? 0 : item.packageId === 3 ? [0, 99, 59, 99, 59, 599][item.vehicleType] : vehicles[item.vehicleType][2];
   const extraMax = (item, id) => id >= 10 && id <= 12 && item.vehicleType === 0 ? 4 : extras[id][3];
+  // Royal Club: this much off every bookable package (member prices above), and no mobile fee.
+  const memberDiscount = 30;
+  const mobileFee = 39;
   function price(cars, location, membership) {
     const lines = [];
     cars.forEach((item, index) => {
@@ -43,7 +46,7 @@ const NobleCatalog = (() => {
       if (cars.length >= 2) lines.push([`Car ${index + 1} · multi-car discount`, -20]);
     });
     // Royal Club members and 2-car bookings pay no mobile fee.
-    if (location === 'mobile' && cars.length === 1 && !membership) lines.push(['Mobile service fee', 29]);
+    if (location === 'mobile' && cars.length === 1 && !membership) lines.push(['Mobile service fee', mobileFee]);
     return { lines, total: lines.reduce((sum, [, amount]) => sum + amount, 0) };
   }
   const slotCapacity = 2;
@@ -65,7 +68,7 @@ const NobleCatalog = (() => {
       return { id: date + 'T' + time, time, label: `${hour % 12 || 12}:${arrival.slice(2)} ${hour >= 12 ? 'PM' : 'AM'}` };
     });
   }
-  return { packages, vehicles, extras, sizeFee, extraMax, price, slots, slotCapacity, mobileServiceAvailable, taxRate, withTaxCents, priorityWindowDays, prioritySlot, guestCanBook };
+  return { packages, vehicles, extras, sizeFee, extraMax, price, memberDiscount, mobileFee, slots, slotCapacity, mobileServiceAvailable, taxRate, withTaxCents, priorityWindowDays, prioritySlot, guestCanBook };
 })();
 if (typeof module !== 'undefined') module.exports = NobleCatalog;
 else window.NOBLE_CATALOG = NobleCatalog;

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import handler from '../netlify/functions/api.mjs';
 import { runReminders, dueReminder } from '../netlify/functions/reminders.mjs';
-import { sweepHolds } from '../netlify/functions/lib/core.mjs';
+import { sweepHolds, sweepMemberships } from '../netlify/functions/lib/core.mjs';
 import { catalog, dateNow, torontoEpoch } from '../netlify/functions/lib/rules.mjs';
 
 const addDays = (date, days) => {
@@ -22,7 +22,8 @@ const weekday = min => {
 // Simulated Netlify Blobs, Stripe and Resend. Each test gets fresh state.
 function setup() {
   const objects = new Map(), messages = [], stripeCalls = [], sessions = new Map();
-  let version = 0;
+  let version = 0, cookie = '';
+  const state = { mailDown: false };
   globalThis.netlifyBlobsContext = Buffer.from(JSON.stringify({ siteID: 'test-site', token: 'test-token', edgeURL: 'https://blobs.test', uncachedEdgeURL: 'https://blobs.test' })).toString('base64');
   Object.assign(process.env, { CONTEXT: 'test', ROYAL_CLUB_ENABLED: 'true', BOOKING_PAYMENTS_ENABLED: 'true', STRIPE_SECRET_KEY: 'sk_test_fake', STRIPE_WEBHOOK_SECRET: 'whsec_test', RESEND_API_KEY: 're_fake', BOOKING_FROM_EMAIL: 'bookings@example.com', BOOKING_OWNER_EMAIL: 'owner@example.com', SITE_ORIGIN: 'https://noble.test' });
   globalThis.fetch = async (url, options = {}) => {
@@ -44,23 +45,29 @@ function setup() {
       const body = method === 'POST' ? Object.fromEntries(new URLSearchParams(options.body)) : {};
       stripeCalls.push({ method, path: parsed.pathname, body });
       if (method === 'POST' && parsed.pathname === '/v1/checkout/sessions') {
-        const session = { id: 'cs_test_' + (sessions.size + 1), object: 'checkout.session', url: 'https://checkout.stripe.test/' + (sessions.size + 1), status: 'open', mode: body.mode, metadata: { request: body['metadata[request]'] }, customer: body.customer || null };
+        const session = { id: 'cs_test_' + (sessions.size + 1), object: 'checkout.session', url: 'https://checkout.stripe.test/' + (sessions.size + 1), status: 'open', mode: body.mode, metadata: Object.fromEntries(Object.entries(body).filter(([k]) => k.startsWith('metadata[')).map(([k, v]) => [k.slice(9, -1), v])), customer: body.customer || null, customer_email: body.customer_email || null };
         sessions.set(session.id, session);
         return Response.json(session);
       }
+      if (method === 'POST' && parsed.pathname.endsWith('/expire')) return Response.json(Object.assign(sessions.get(parsed.pathname.split('/').at(-2)), { status: 'expired' }));
+      if (method === 'POST' && parsed.pathname.startsWith('/v1/customers/')) return Response.json({ id: 'cus_member' });
+      if (parsed.pathname.startsWith('/v1/subscriptions/')) return Response.json({ id: 'sub_member', status: 'active', customer: 'cus_member', items: { data: [] } });
+      if (parsed.pathname === '/v1/subscriptions') return Response.json({ data: [{ id: 'sub_member', items: { data: [{ price: { unit_amount: 1695, currency: 'cad', recurring: { interval: 'year' } } }] } }] });
       if (parsed.pathname.startsWith('/v1/checkout/sessions/')) return Response.json(sessions.get(parsed.pathname.split('/').pop()));
       if (method === 'POST' && parsed.pathname === '/v1/customers') return Response.json({ id: 'cus_test' });
       if (method === 'POST' && parsed.pathname === '/v1/refunds') return Response.json({ id: 're_test', status: 'succeeded' });
-      if (parsed.pathname === '/v1/customers') return Response.json({ data: [] });
+      if (parsed.pathname === '/v1/customers') return Response.json({ data: [...sessions.values()].some(s => s.subscription && s.customer_email === parsed.searchParams.get('email')) ? [{ id: 'cus_member' }] : [] });
     }
     if (parsed.hostname === 'api.resend.com') {
+      if (state.mailDown) return Response.json({}, { status: 500 });
       messages.push(JSON.parse(options.body));
       return Response.json({ id: 'mail-' + messages.length });
     }
     throw new Error('Unexpected network call: ' + url);
   };
   const call = async (path, body, ip = '10.0.0.1') => {
-    const response = await handler(new Request('https://noble.test/api' + path, { method: body ? 'POST' : 'GET', headers: { origin: 'https://noble.test', 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }), { ip });
+    const response = await handler(new Request('https://noble.test/api' + path, { method: body ? 'POST' : 'GET', headers: { origin: 'https://noble.test', 'content-type': 'application/json', cookie }, body: body ? JSON.stringify(body) : undefined }), { ip });
+    if (response.headers.has('set-cookie')) cookie = response.headers.get('set-cookie').split(';')[0];
     return { status: response.status, body: await response.json() };
   };
   // Simulate the customer finishing Stripe Checkout.
@@ -72,7 +79,7 @@ function setup() {
     return response.status;
   };
   const booked = async (date, slotId) => (await call('/availability', { month: date.slice(0, 7), vehicles: [{}] }, '10.0.0.9')).body.dates[date].some(slot => slot.id === slotId);
-  return { messages, stripeCalls, sessions, call, complete, webhook, booked, objects };
+  return { messages, stripeCalls, sessions, call, complete, webhook, booked, objects, state };
 }
 const request = (date, slotId, patch = {}) => ({
   vehicles: [{ packageId: 0, vehicleType: 0, model: 'Honda Civic', addons: {} }],
@@ -89,7 +96,7 @@ test.afterEach(() => {
 test('member pricing waives the mobile fee and the rim and tire cleanup add-on exists', () => {
   const car = { packageId: 0, vehicleType: 0, addons: { 14: 1 } };
   assert.equal(catalog.extras[14][0], 'Rim & tire cleanup');
-  assert.equal(catalog.price([car], 'mobile', false).total, 189 + 50 + 29);
+  assert.equal(catalog.price([car], 'mobile', false).total, 189 + 50 + 39);
   assert.equal(catalog.price([car], 'mobile', true).total, 159 + 50);
 });
 
@@ -228,4 +235,88 @@ test('reminders go out the day before (with reschedule link) and on the morning'
   assert.equal(dueReminder(record, torontoEpoch(today, '060000')), null, 'not before 7 AM');
   assert.equal(dueReminder(record, torontoEpoch(today, '080000')), 'morning');
   assert.equal(dueReminder({ ...record, status: 'cancelled' }, torontoEpoch(today, '080000')), null);
+});
+
+const person = { fullName: 'Mia Member', phone: '6135550188', email: 'Mia@Example.com' };
+const paidClub = { payment_status: 'paid', amount_total: 1695, currency: 'cad', subscription: 'sub_member', customer: 'cus_member' };
+
+test('join the Royal Club without booking: checkout, activation, emails, then member prices', async () => {
+  const { call, complete, messages, stripeCalls, webhook, sessions } = setup();
+  assert.equal((await call('/membership/join', { ...person, phone: '12' })).status, 400);
+  assert.equal((await call('/membership/join', { ...person, email: 'nope' })).status, 400);
+  const started = await call('/membership/join', person);
+  assert.equal(started.status, 200);
+  const checkout = stripeCalls.find(c => c.path === '/v1/checkout/sessions').body;
+  assert.equal(checkout.mode, 'subscription');
+  assert.equal(checkout.customer_email, 'mia@example.com');
+  assert.equal(checkout['line_items[0][price_data][unit_amount]'], '1695');
+  assert.equal(checkout['line_items[0][price_data][recurring][interval]'], 'year');
+  assert.equal(checkout['adaptive_pricing[enabled]'], 'false');
+  assert.equal(checkout.success_url, 'https://noble.test/royal-club?checkout={CHECKOUT_SESSION_ID}');
+  // Nothing is granted or sent before the payment.
+  assert.equal((await call('/membership/confirm', { checkoutId: 'cs_test_1' })).status, 402);
+  assert.equal((await call('/session')).body.membershipActive, false);
+  assert.equal((await call('/session')).body.signedIn, false);
+  assert.equal(messages.length, 0);
+
+  complete('cs_test_1', paidClub);
+  assert.deepEqual((await call('/membership/confirm', { checkoutId: 'cs_test_1' })).body, { active: true, email: 'mia@example.com' });
+  assert.equal(messages.length, 2);
+  assert.equal(messages[0].to[0], 'mia@example.com');
+  assert.match(messages[0].text, /officially a Royal Club member/);
+  assert.equal(messages[1].to[0], 'owner@example.com');
+  assert.match(messages[1].subject, /New Royal Club member · Mia Member/);
+  assert.match(messages[1].text, /6135550188/);
+  assert.deepEqual(stripeCalls.find(c => c.path === '/v1/customers/cus_member').body, { name: 'Mia Member', phone: '6135550188' });
+  // The return page, webhook and hourly job can all run; only one set of emails goes out.
+  assert.equal(await webhook({ type: 'checkout.session.completed', data: { object: sessions.get('cs_test_1') } }), 200);
+  await call('/membership/confirm', { checkoutId: 'cs_test_1' });
+  await sweepMemberships();
+  assert.equal(messages.length, 2);
+
+  // Member prices apply on the next booking.
+  assert.deepEqual((await call('/session')).body, { royalClubEnabled: true, paymentsEnabled: true, signedIn: true, membershipActive: true });
+  process.env.BOOKING_PAYMENTS_ENABLED = 'false';
+  const date = weekday(6);
+  const booking = await call('/bookings', request(date, catalog.slots(date)[0].id, { contact: person }));
+  assert.equal(booking.body.membershipActive, true);
+  assert.equal(booking.body.total, 159);
+  // Joining twice is refused.
+  const again = await call('/membership/join', person);
+  assert.equal(again.status, 409);
+  assert.match(again.body.error, /already has an active/);
+});
+
+test('a second join attempt closes the first checkout, so nobody pays twice', async () => {
+  const { call, sessions } = setup();
+  await call('/membership/join', person);
+  await call('/membership/join', person);
+  assert.deepEqual([...sessions.values()].map(s => s.status), ['expired', 'open']);
+});
+
+test('a paid membership still activates when the tab is closed or email is down', async () => {
+  const { call, complete, messages, webhook, sessions, state } = setup();
+  await call('/membership/join', person);
+  complete('cs_test_1', paidClub);
+  state.mailDown = true;
+  assert.equal((await call('/membership/confirm', { checkoutId: 'cs_test_1' })).status, 200, 'an email problem never looks like a failed payment');
+  assert.equal((await call('/session')).body.membershipActive, true);
+  assert.equal(await webhook({ type: 'checkout.session.completed', data: { object: sessions.get('cs_test_1') } }), 503, 'Stripe is told to retry');
+  state.mailDown = false;
+  await sweepMemberships();
+  assert.equal(messages.length, 2);
+  await sweepMemberships();
+  assert.equal(messages.length, 2);
+});
+
+test('booking payments and wrong amounts can never activate a membership', async () => {
+  const { call, complete, messages } = setup();
+  const date = weekday(3);
+  await call('/bookings', request(date, catalog.slots(date)[0].id, { paymentMethod: 'pay' }));
+  complete('cs_test_1', paidClub);
+  assert.equal((await call('/membership/confirm', { checkoutId: 'cs_test_1' })).status, 400);
+  await call('/membership/join', person);
+  complete('cs_test_2', { ...paidClub, amount_total: 100 });
+  await call('/membership/confirm', { checkoutId: 'cs_test_2' });
+  assert.equal(messages.length, 0);
 });

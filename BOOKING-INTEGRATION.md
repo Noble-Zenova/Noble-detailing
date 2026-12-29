@@ -32,6 +32,15 @@ Set `BOOKING_PAYMENTS_ENABLED=true` (with `STRIPE_SECRET_KEY` and `SITE_ORIGIN`)
 - Cancelling a booking paid online refunds it in full automatically. Rescheduling and cancelling free the old time slot and email both the owner and the customer.
 - Only bookings made after this release are in the reminder index, so earlier bookings get no automatic reminders.
 
+### Joining the Royal Club without booking
+
+- `royal-club.html` (also `/royal-club`) shows the perks, then a short form (name, email, phone), then Stripe Checkout for the card. No booking or sign-in code is needed. The menu, home page and booking page link to it.
+- After payment the member gets a welcome email and the owner gets a "New Royal Club member" email. This also covers people who join during a booking.
+- Members are listed in Stripe → Customers / Subscriptions, with name and phone. Discounts apply when they log in with that email. The browser they joined from is logged in already.
+- An email that already has an active membership is refused. A second attempt closes the first unpaid checkout.
+- The return page, the Stripe webhook (`checkout.session.completed`, same endpoint as bookings) and the hourly job can each finish a membership. Emails are sent once.
+- Member prices are $30 off every bookable package (`booking/catalog.js`). Paint correction is quoted by hand, so apply the $30 in the quote.
+
 ### Royal Club account
 
 - Signed-in customers open **My account** from the booking page header: email, membership status, renewal or end date, **Manage membership** and **Log out**.
@@ -43,7 +52,7 @@ Set `BOOKING_PAYMENTS_ENABLED=true` (with `STRIPE_SECRET_KEY` and `SITE_ORIGIN`)
 - Package IDs remain stable. Visible order: Royal, Interior & Exterior, Interior, Ceramic, Paint Correction, Tire Swap.
 - Paint Correction uses `/api/quotes`, skips membership/add-ons and does not reserve capacity.
 - `booking/catalog.js` is shared by the browser/server. The server validates choices and recalculates prices.
-- Each car has independent package, size, make/model and add-ons. Two cars receive $20 off each and share one address/date/slot. The $29 mobile fee is waived for two cars and for Royal Club members.
+- Each car has independent package, size, make/model and add-ons. Two cars receive $20 off each and share one address/date/slot. The $39 mobile fee is waived for two cars and for Royal Club members.
 - Regular detailing size extras remain $19 for trucks and $29 for 7–8-seat SUVs/vans. Ceramic extras: sedan/coupe $0, SUV $59, truck/van $99, boat starting at $599. Final boat price depends on size and is labelled as an estimate.
 - Sedan/coupe seat/carpet treatment counters cap at four each. Other vehicles allow up to eight. Headlight and rim limits remain unchanged.
 - Standard arrivals are at 9:30 AM, noon, 2 PM, 4 PM, and 6 PM daily in the America/Toronto time zone.

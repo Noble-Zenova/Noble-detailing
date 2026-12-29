@@ -8,14 +8,22 @@ const customer = { fullName: 'Test Customer', phone: '6135550123', email: 'test@
 const request = () => ({ vehicles: [vehicle()], location: 'shop', date, slotId: catalog.slots(date)[0].id, contact: customer, cancellationAccepted: true });
 
 test('ceramic pricing covers every size at regular and member rates', () => {
-  for (const [vehicleType, regular, member] of [[0, 299, 299], [1, 398, 398], [2, 358, 358], [3, 398, 398], [4, 358, 358], [5, 898, 898]]) {
+  for (const [vehicleType, regular, member] of [[0, 299, 269], [1, 398, 368], [2, 358, 328], [3, 398, 368], [4, 358, 328], [5, 898, 868]]) {
     assert.equal(catalog.price([vehicle({ packageId: 3, vehicleType })], 'shop', false).total, regular);
     assert.equal(catalog.price([vehicle({ packageId: 3, vehicleType })], 'shop', true).total, member);
   }
 });
+test('members save $30 on every bookable package, for every car', () => {
+  for (const [id, pkg] of catalog.packages.entries()) {
+    if (id === 4) continue; // Paint correction is quoted by hand.
+    assert.equal(pkg[2] - pkg[3], catalog.memberDiscount, pkg[0]);
+  }
+  const two = [vehicle(), vehicle({ packageId: 3 })];
+  assert.equal(catalog.price(two, 'shop', false).total - catalog.price(two, 'shop', true).total, 60);
+});
 test('multi-car discounts and individual add-ons combine with membership savings', () => {
   const result = catalog.price([vehicle({ addons: { 10: 2 } }), vehicle({ packageId: 0, addons: { 12: 1 } })], 'mobile', true);
-  assert.equal(result.total, 239 + 159 + 78 + 49 - 40);
+  assert.equal(result.total, 209 + 159 + 78 + 49 - 40);
   assert.equal(result.lines.filter(([name]) => name.includes('multi-car discount')).length, 2);
   assert.ok(!result.lines.some(([name]) => name === 'Mobile service fee'));
 });

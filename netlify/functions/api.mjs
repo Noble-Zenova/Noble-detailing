@@ -7,6 +7,7 @@ import {
 import {
     booking,
     catalog,
+    contact,
     dateNow,
     email,
     fail,
@@ -18,11 +19,13 @@ import {
     validDate,
 } from "./lib/rules.mjs";
 import {
+    CLUB_AMOUNT,
     PHONE,
     addToDay,
     canChange,
     changeDeadline,
     changeNote,
+    confirmMembership,
     confirmPayment,
     describe,
     expireHold,
@@ -38,6 +41,7 @@ import {
     saveRecord,
     sendMail,
     siteOrigin,
+    startClubCheckout,
     store,
     stripe,
 } from "./lib/core.mjs";
@@ -67,7 +71,6 @@ async function getSession(request) {
     const data = id ? await store("sessions").get(id, { type: "json" }) : null;
     return data && data.expires > Date.now() ? { id, ...data } : null;
 }
-const CLUB_AMOUNT = 1695;
 // Find an active Royal Club subscription paid with this email, in any tab or on any device.
 async function findSubscription(address) {
     const customers = await stripe(
@@ -135,7 +138,7 @@ async function refreshCheckout(session) {
     if (
         paid.status === "complete" &&
         paid.payment_status === "paid" &&
-        paid.amount_total === 1695 &&
+        paid.amount_total === CLUB_AMOUNT &&
         paid.currency === "cad" &&
         paid.customer_email?.toLowerCase() === session.email &&
         paid.subscription
@@ -146,7 +149,56 @@ async function refreshCheckout(session) {
         session.verified = true;
         const { id, ...data } = session;
         await store("sessions").setJSON(id, data);
+        await welcomeMember(paid);
     }
+}
+// Welcome email and owner notification. The payment already went through, so an email
+// problem must not look like a failed purchase: the hourly job tries again.
+async function welcomeMember(paid) {
+    if (paid.metadata?.club !== "1") return;
+    try {
+        await confirmMembership(paid);
+    } catch (error) {
+        console.error("Membership emails delayed:", error.name);
+    }
+}
+// Join from the Royal Club page: no booking and no sign-in code needed first.
+async function joinClub(input, session) {
+    // Check email delivery before taking a payment.
+    required("RESEND_API_KEY");
+    required("BOOKING_FROM_EMAIL");
+    required("BOOKING_OWNER_EMAIL");
+    const site = required("SITE_ORIGIN").replace(/\/$/, "");
+    const { fullName, phone, email: address } = contact(input);
+    const alreadyMember = () =>
+        fail("This email already has an active Royal Club membership. Log in to see your member prices.", 409);
+    if (await findSubscription(address)) alreadyMember();
+    // One open checkout per email, so two tabs can't charge the same person twice.
+    const joins = store("club-joins"),
+        key = hash(address);
+    const previous = await joins.get(key, { type: "json" });
+    if (previous) {
+        const path = "/checkout/sessions/" + encodeURIComponent(previous.checkoutId);
+        if ((await stripe(path)).status === "open") await stripe(path + "/expire", {});
+    }
+    const checkout = await startClubCheckout({
+        address,
+        details: { name: fullName, phone, source: "website" },
+        successUrl: site + "/royal-club?checkout={CHECKOUT_SESSION_ID}",
+        cancelUrl: site + "/royal-club?cancelled=1#join",
+        key: "join-" + hash(JSON.stringify([address, fullName, phone, previous?.checkoutId || "first"])),
+    });
+    await joins.setJSON(key, { checkoutId: checkout.id });
+    // Remember this browser: once the payment is verified, member prices apply here right away.
+    const headers = {};
+    if (!session?.verified || session.email !== address) {
+        const created = await newSession(address);
+        session = created.session;
+        headers["Set-Cookie"] = cookie(created.token);
+    }
+    const { id, ...data } = session;
+    await store("sessions").setJSON(id, { ...data, checkoutId: checkout.id });
+    return json({ checkoutUrl: checkout.url }, 200, headers);
 }
 function cookie(token) {
     return `noble_session=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=2592000`;
@@ -360,7 +412,10 @@ async function stripeWebhook(raw, signature) {
     const event = JSON.parse(raw);
     const object = event.data?.object || {};
     const id = object.metadata?.request;
-    // Membership checkouts carry no booking id; those are handled by /session.
+    if (object.object === "checkout.session" && object.metadata?.club === "1") {
+        if (event.type === "checkout.session.completed") await confirmMembership(object);
+        return json({ received: true });
+    }
     if (!id || object.object !== "checkout.session") return json({ received: true });
     if (event.type === "checkout.session.completed") await confirmPayment(id, object);
     if (event.type === "checkout.session.expired") await expireHold(id);
@@ -649,23 +704,12 @@ export default async function handler(request, context) {
                 }
             }
             const site = required("SITE_ORIGIN").replace(/\/$/, "");
-            const checkout = await stripe(
-                "/checkout/sessions",
-                {
-                    mode: "subscription",
-                    customer_email: address,
-                    success_url: site + "/booking/payment-return.html",
-                    cancel_url:
-                        site + "/booking/payment-return.html?cancelled=1",
-                    "line_items[0][price_data][currency]": "cad",
-                    "line_items[0][price_data][unit_amount]": "1695",
-                    "line_items[0][price_data][recurring][interval]": "year",
-                    "line_items[0][price_data][product_data][name]":
-                        "Royal Club annual membership — $15 + $1.95 HST",
-                    "line_items[0][quantity]": "1",
-                },
-                "club-" + session.id + "-" + (session.checkoutId || "first"),
-            );
+            const checkout = await startClubCheckout({
+                address,
+                successUrl: site + "/booking/payment-return.html",
+                cancelUrl: site + "/booking/payment-return.html?cancelled=1",
+                key: "club-" + session.id + "-" + (session.checkoutId || "first"),
+            });
             await store("sessions").setJSON(session.id, {
                 email: session.email,
                 verified: session.verified,
@@ -673,6 +717,20 @@ export default async function handler(request, context) {
                 checkoutId: checkout.id,
             });
             return json({ checkoutUrl: checkout.url });
+        }
+        if (path === "/membership/join") {
+            await rateLimit("checkout:" + ip, 8, 3600);
+            return await joinClub(input, session);
+        }
+        if (path === "/membership/confirm") {
+            const checkoutId = text(input.checkoutId, 200);
+            if (!/^cs_\w+$/.test(checkoutId)) fail("Invalid payment reference.");
+            const paid = await stripe("/checkout/sessions/" + encodeURIComponent(checkoutId));
+            if (paid.metadata?.club !== "1") fail("Invalid payment reference.");
+            if (paid.status !== "complete" || paid.payment_status !== "paid")
+                fail("Payment is not complete yet.", 402);
+            await welcomeMember(paid);
+            return json({ active: true, email: paid.customer_email });
         }
         if (path === "/availability") {
             if (!/^\d{4}-\d{2}$/.test(input.month || ""))

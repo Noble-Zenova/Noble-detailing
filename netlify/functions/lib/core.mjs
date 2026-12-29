@@ -289,6 +289,101 @@ export async function sweepHolds(now = Date.now()) {
         }
     }
 }
+// --- Royal Club ----------------------------------------------------------------
+
+// $15 + 13% HST, in cents.
+export const CLUB_AMOUNT = 1695;
+// Start the Stripe checkout for the annual membership. `details` is kept on the payment
+// so the welcome email and owner notification can use it.
+export async function startClubCheckout({ address, details = {}, successUrl, cancelUrl, key }) {
+    const checkout = await stripe(
+        "/checkout/sessions",
+        {
+            mode: "subscription",
+            customer_email: address,
+            success_url: successUrl,
+            cancel_url: cancelUrl,
+            // Always charge CAD $16.95; otherwise Stripe offers visitors abroad their local currency.
+            "adaptive_pricing[enabled]": "false",
+            "metadata[club]": "1",
+            ...Object.fromEntries(
+                Object.entries(details).map(([name, value]) => [`metadata[${name}]`, value]),
+            ),
+            "line_items[0][price_data][currency]": "cad",
+            "line_items[0][price_data][unit_amount]": String(CLUB_AMOUNT),
+            "line_items[0][price_data][recurring][interval]": "year",
+            "line_items[0][price_data][product_data][name]":
+                "Royal Club annual membership — $15 + $1.95 HST",
+            "line_items[0][quantity]": "1",
+        },
+        key,
+    );
+    // Lets the hourly job finish a paid membership if the customer closes the tab.
+    await store("club-pending").setJSON(checkout.id, { created: Date.now() });
+    return checkout;
+}
+const clubPaid = (checkout) =>
+    checkout.metadata?.club === "1" &&
+    checkout.status === "complete" &&
+    checkout.payment_status === "paid" &&
+    checkout.amount_total === CLUB_AMOUNT &&
+    checkout.currency === "cad" &&
+    !!checkout.customer_email &&
+    !!checkout.subscription;
+// Activate a paid membership, then email the member and the owner once.
+// Called by the return page, the Stripe webhook and the hourly job. Safe to repeat.
+export async function confirmMembership(checkout) {
+    if (!clubPaid(checkout)) fail("Payment is not complete yet.", 402);
+    const address = checkout.customer_email.toLowerCase();
+    const joined = store("club-joined");
+    if (await joined.get(checkout.id, { type: "json" })) return address;
+    await store("members").setJSON(hash(address), { subscription: checkout.subscription });
+    const { name = checkout.customer_details?.name || "", phone = "" } = checkout.metadata;
+    if (checkout.customer && (name || phone)) {
+        try {
+            // Show the member's name and phone in the Stripe customer list.
+            await stripe("/customers/" + encodeURIComponent(checkout.customer), {
+                ...(name ? { name } : {}),
+                ...(phone ? { phone } : {}),
+            });
+        } catch (error) {
+            console.error("Member details not saved to Stripe:", error.name);
+        }
+    }
+    const mobileNote = catalog.mobileServiceAvailable()
+        ? ""
+        : ". Mobile service is paused for the winter and returns April 15, 2027.";
+    await sendMail(
+        "Welcome to the Royal Club",
+        `Hello${name ? " " + name : ""},\n\nYou're officially a Royal Club member. Your membership is active now.\n\nYour perks:\n- $${catalog.memberDiscount} off every service, on every car\n- No mobile fee, ever (normally $${catalog.mobileFee})${mobileNote}\n- Priority evening and weekend times\n\nTo use them, log in with this email address before you book and your member prices apply automatically:\n${siteOrigin()}/booking?member=1\n\nPaid today: ${money(CLUB_AMOUNT)} including HST. Your membership renews yearly at the same price. You can cancel any time from My account.\n\nQuestions? Reply to this email or call ${PHONE}.\n\nNoble Detailing`,
+        "club-welcome-" + checkout.id,
+        address,
+        required("BOOKING_OWNER_EMAIL"),
+    );
+    await sendMail(
+        `New Royal Club member · ${name || address}`,
+        `Someone just joined the Royal Club.\n\nName: ${name || "Not given"}\nEmail: ${address}\nPhone: ${phone || "Not given"}\nJoined from: ${checkout.metadata.source === "website" ? "Royal Club page" : "Booking"}\nPaid: ${money(CLUB_AMOUNT)} including HST (renews yearly)\n\nTheir membership is active and their member prices apply when they log in to book.`,
+        "club-owner-" + checkout.id,
+        undefined,
+        address,
+    );
+    await joined.setJSON(checkout.id, { joined: new Date().toISOString() });
+    await store("club-pending").delete(checkout.id);
+    return address;
+}
+// Finish paid memberships whose return page or webhook was missed, or whose emails failed.
+export async function sweepMemberships() {
+    const { blobs } = await store("club-pending").list();
+    for (const { key: id } of blobs) {
+        try {
+            const checkout = await stripe("/checkout/sessions/" + encodeURIComponent(id));
+            if (checkout.status === "complete") await confirmMembership(checkout);
+            else if (checkout.status === "expired") await store("club-pending").delete(id);
+        } catch (error) {
+            console.error("Membership sweep failed:", error.name);
+        }
+    }
+}
 export const tomorrow = () => {
     const date = new Date(dateNow() + "T12:00:00Z");
     date.setUTCDate(date.getUTCDate() + 1);

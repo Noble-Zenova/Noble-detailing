@@ -1,0 +1,211 @@
+/* Royal Club page (royal-club.html). Shared buttons, inputs and colours come from style.css. */
+.club-page {
+  padding-top: 110px;
+}
+
+.club-page [hidden] {
+  display: none;
+}
+
+.club-page h1:focus {
+  outline: none;
+}
+
+.club-hero {
+  text-align: center;
+  padding: clamp(2rem, 5vw, 4rem) 0 clamp(1.5rem, 3vw, 2.5rem);
+}
+
+.club-crown {
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 1.25rem;
+  display: block;
+}
+
+.club-page h1 {
+  font-size: clamp(2rem, 5vw, 3.25rem);
+  font-weight: 600;
+  color: #ffffff;
+  text-wrap: balance;
+}
+
+.club-lead {
+  margin-top: 0.8rem;
+  font-size: 1.05rem;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+.club-body {
+  max-width: 960px;
+  padding-bottom: clamp(3rem, 8vw, 6rem);
+}
+
+.club-narrow {
+  max-width: 520px;
+  padding-top: 2rem;
+}
+
+.club-page .club-narrow h1 {
+  font-size: clamp(1.75rem, 4vw, 2.25rem);
+}
+
+.club-perks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem;
+}
+
+.club-perk {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-gold);
+  border-radius: var(--radius-md);
+  padding: clamp(1.5rem, 4vw, 2.5rem);
+}
+
+.club-figure {
+  font-size: clamp(2.5rem, 6vw, 3.75rem);
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--accent-gold);
+}
+
+.club-figure s {
+  font-size: 0.45em;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.club-perk h2 {
+  margin: 0.75rem 0 0.5rem;
+  font-size: 1.2rem;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.club-perk p:last-child {
+  font-size: 0.95rem;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+.club-cta {
+  margin-top: 2.5rem;
+  text-align: center;
+}
+
+.club-price {
+  margin-bottom: 1rem;
+  color: var(--text-secondary);
+}
+
+.club-price strong {
+  font-size: 2rem;
+  color: #ffffff;
+}
+
+.club-btn {
+  min-height: 52px;
+  padding: 0.9rem 2.2rem;
+  font-size: 1rem;
+}
+
+.club-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.club-small {
+  margin-top: 0.6rem;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.club-small a {
+  color: var(--accent-gold);
+  text-decoration: underline;
+}
+
+.club-back {
+  display: inline-block;
+  padding: 0.6rem 0;
+  margin-bottom: 0.8rem;
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+}
+
+.club-form {
+  display: grid;
+  gap: 1.2rem;
+  margin-top: 1.75rem;
+}
+
+.club-form .form-control-clean {
+  border-color: var(--border-hover);
+}
+
+.club-form .form-control-clean:focus-visible,
+.club-page a:focus-visible,
+.club-btn:focus-visible {
+  outline: 2px solid var(--accent-gold);
+  outline-offset: 3px;
+}
+
+.club-total {
+  border-top: 1px solid var(--border-hairline);
+  padding-top: 1rem;
+  font-size: 0.95rem;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.club-total div {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.25rem 0;
+}
+
+.club-total .club-due {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.club-error,
+.club-notice {
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--border-gold);
+  border-radius: var(--radius-sm);
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+
+.club-notice {
+  margin-bottom: 1.5rem;
+}
+
+.club-error {
+  border-color: #f87171;
+  color: #fecaca;
+}
+
+#clubDone .club-btn {
+  margin-top: 1.75rem;
+}
+
+@media (max-width: 860px) {
+  .club-page {
+    padding-top: 84px;
+  }
+
+  .club-perks {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+
+  .club-cta .club-btn {
+    width: 100%;
+  }
+}

@@ -26,6 +26,18 @@
   status = 301
   force = true
 
+[[redirects]]
+  from = "/royal-club"
+  to = "/royal-club.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/royal-club/"
+  to = "/royal-club"
+  status = 301
+  force = true
+
 # The old Services page is retired: prices live on the booking page.
 [[redirects]]
   from = "/services.html"

@@ -1540,6 +1540,13 @@ main > .section-space:first-of-type {
   }
 }
 
+/* The full menu doesn't fit beside the phone number here (it is also in the footer) */
+@media (max-width: 1120px) {
+  .nav-pill { gap: 1.5rem; }
+  .nav-links { gap: 1.1rem; }
+  .nav-actions .phone-quick { display: none; }
+}
+
 /* Mobile & Small Tablet (max-width: 860px) */
 @media (max-width: 860px) {
   .nav-wrapper {
@@ -1672,4 +1679,34 @@ main > .section-space:first-of-type {
     align-items: flex-start;
     gap: 0.75rem;
   }
+}
+
+/* Royal Club: menu link and home page band */
+.nav-links a.nav-club {
+  color: var(--accent-gold);
+}
+
+.club-band {
+  background: var(--accent-gold-subtle);
+  border-block: 1px solid var(--border-gold);
+  padding-block: clamp(2.5rem, 6vw, 4rem);
+}
+
+.club-band-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1.5rem 3rem;
+}
+
+.club-band-inner > div {
+  flex: 1 1 320px;
+  max-width: 620px;
+}
+
+.club-band .btn {
+  min-height: 52px;
+  padding: 0.9rem 2rem;
+  font-size: 1rem;
 }

@@ -1,4 +1,4 @@
-// Hourly Netlify scheduled function: appointment reminder emails, plus clean-up of unpaid holds.
+// Hourly Netlify scheduled function: appointment reminder emails, plus clean-up of unpaid holds and missed memberships.
 import { dateNow } from "./lib/rules.mjs";
 import {
     PHONE,
@@ -9,6 +9,7 @@ import {
     saveRecord,
     sendMail,
     sweepHolds,
+    sweepMemberships,
     tomorrow,
 } from "./lib/core.mjs";
 
@@ -58,6 +59,7 @@ function message(record, type, now) {
 }
 export async function runReminders(now = Date.now()) {
     await sweepHolds(now);
+    await sweepMemberships();
     let sent = 0;
     for (const date of [dateNow(), tomorrow()]) {
         for (const id of await dayIds(date)) {

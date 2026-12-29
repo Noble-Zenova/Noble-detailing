@@ -25,8 +25,7 @@ const paymentNote = () =>
 const policy =
     "Cancel or reschedule at least 24 hours before. Same-day cancellation or no-show: $50.";
 const benefits = [
-    "$30 off Deep Interior and Interior Rescue packages",
-    "$20 off tire swaps",
+    "$30 off every service, on every car",
     "Priority evening & weekend booking",
     "No mobile fee",
     "Free air freshener every visit",
@@ -173,8 +172,8 @@ function packagePage() {
     <div><p class="eyebrow">BOOK YOUR DETAIL · STEP 1 OF ${stepCount()}${state.car ? " · VEHICLE " + (state.car + 1) : ""}</p>
       <h1 tabindex="-1">${state.membership ? "Your Royal Club prices." : "A cleaner car. A few taps away."}</h1>
       <p class="subtitle">Mobile or in-shop · Kanata &amp; Ottawa</p></div>
-    ${state.royalClubEnabled ? `<aside class="gold-card"><img src="assets/crown-teaser.svg" alt=""><h2>$15/year. Save up to $30 per car, with no mobile fee.</h2>
-      <p class="muted">${state.membership ? 'Royal Club active · Your savings apply automatically. <button class="link" type="button" data-action="account">Manage or cancel membership</button>' : state.signedIn ? "No Royal Club membership on this email yet. Join during booking to unlock member prices." : "Already a member? Log in for your price."}</p></aside>` : ""}
+    ${state.royalClubEnabled ? `<aside class="gold-card"><img src="assets/crown-teaser.svg" alt=""><h2>$15/year. Save $30 on every car, with no mobile fee.</h2>
+      <p class="muted">${state.membership ? 'Royal Club active · Your savings apply automatically. <button class="link" type="button" data-action="account">Manage or cancel membership</button>' : state.signedIn ? "No Royal Club membership on this email yet. Join to unlock member prices." : "Already a member? Log in for your price."}</p>${state.membership ? "" : `<a class="btn gold" href="/royal-club.html" target="_top">Join the Royal Club</a>`}</aside>` : ""}
     </div>${progress()}${config.demo ? '<p class="notice">Demo mode · Sample availability. No booking, payment, or message will be sent.</p>' : ""}
     <div class="cards">${cards}</div>
     <p id="status" role="status" class="notice error">${esc(state.error)}</p><div class="wide-footer"><div><p>${paymentNote()}</p><p class="muted">Kid-safe, low-scent products · Rain or shine · Prices in CAD, before HST</p></div>
@@ -260,7 +259,7 @@ function locationPage() {
                 ? "Unavailable until April 15, 2027 · severe weather"
                 : state.membership
                   ? "No mobile fee · Royal Club"
-                  : "+$29 mobile fee",
+                  : `+${money(window.NOBLE_CATALOG.mobileFee)} mobile fee`,
             !mobileServiceAvailable(),
         ) +
         choice(
@@ -307,7 +306,7 @@ function locationPage() {
       <div class="box stack"><strong>How many cars?</strong><div class="count">
         <button type="button" data-action="remove-car" aria-label="Remove last vehicle" ${state.cars.length < 2 ? "disabled" : ""}>−</button>
         <span>${state.cars.length} ${state.cars.length === 1 ? "car" : "cars"}</span><button type="button" data-action="add-car" aria-label="Add vehicle" ${state.cars.length >= slotCapacity ? "disabled" : ""}>+</button></div>
-        <p class="muted">${state.membership ? "Royal Club: no mobile fee." : "Book 2+ cars at one address, or join Royal Club, and the $29 mobile fee is waived."}</p>
+        <p class="muted">${state.membership ? "Royal Club: no mobile fee." : `Book 2+ cars at one address, or join Royal Club, and the ${money(window.NOBLE_CATALOG.mobileFee)} mobile fee is waived.`}</p>
         ${state.cars.length > 1 ? state.cars.map((item, i) => `<button class="link" type="button" data-action="edit-car" data-value="${i}">Edit vehicle ${i + 1} · ${esc(item.model || packages[item.packageId][0])}</button>`).join("") : ""}
         ${state.cars.length < slotCapacity ? btn("+ Add another vehicle", "add-car") : `<p class="muted">Maximum ${slotCapacity} cars per appointment.</p>`}</div>
       <p class="muted">Please make space in the driveway and remove valuables.</p>`,
@@ -554,10 +553,10 @@ function accountPage() {
         ? "<dd>No Royal Club membership on this email.</dd>"
         : `<dd>Royal Club active</dd>${when ? `<dt>${m.renews ? "RENEWS" : "ENDS"}</dt><dd>${esc(when)}${m.renews ? " · $16.95 including HST" : " · Renewal cancelled"}</dd>` : ""}`;
     return panel(
-        title("My account.", m ? "Your Royal Club savings apply automatically when you book with this email." : "Join Royal Club during your next booking to save up to $30 per car.") +
+        title("My account.", m ? "Your Royal Club savings apply automatically when you book with this email." : "Join Royal Club to save $30 on every car.") +
             (state.notice ? `<p class="notice" role="status">✓ ${esc(state.notice)}</p>` : "") +
             `<div class="gold-card"><dl><dt>EMAIL</dt><dd>${esc(a.email)}</dd><dt>MEMBERSHIP</dt>${status}</dl></div>
-      ${!m ? "" : state.confirmCancel
+      ${!m ? link("Join the Royal Club", "/royal-club.html", "_top") : state.confirmCancel
           ? `<div class="gold-card"><strong>Cancel your Royal Club membership?</strong><p>You keep your member prices until ${esc(when || "the end of your paid year")}. You won’t be charged again.</p></div>
       ${btn("Yes, cancel my membership", "account-cancel-confirm", true)}${btn("Keep my membership", "account-cancel-back")}`
           : m.renews
