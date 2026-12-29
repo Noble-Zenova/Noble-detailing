@@ -1,0 +1,43 @@
+/* Services and prices page (services.html). Shared buttons and colours come from style.css. */
+.svc-page h1, .svc-page h2 { color: #ffffff; font-weight: 600; text-wrap: balance; }
+.svc-page h1 { font-size: clamp(2rem, 5vw, 3.25rem); }
+.svc-page h2 { font-size: clamp(1.4rem, 3vw, 2rem); margin-bottom: 1rem; }
+.svc-page p, .svc-page li { color: var(--text-secondary); line-height: 1.65; }
+.svc-page p a { color: var(--accent-gold); text-decoration: underline; text-underline-offset: 3px; }
+.svc-hero { padding: clamp(7.5rem, 11vw, 9rem) 0 clamp(1.5rem, 3vw, 2.5rem); text-align: center; }
+.svc-hero p { max-width: 640px; margin: 1rem auto 0; }
+.svc-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.8rem; margin-top: 1.6rem; }
+.svc-block { padding-top: clamp(2rem, 4vw, 3.5rem); padding-bottom: clamp(1rem, 2vw, 1.5rem); }
+.svc-page [id] { scroll-margin-top: 100px; }
+.svc-table { overflow-x: auto; border: 1px solid var(--border-hairline); border-radius: var(--radius-md); }
+.svc-table table { width: 100%; min-width: 640px; border-collapse: collapse; }
+.svc-table th, .svc-table td { padding: 0.9rem 1rem; text-align: left; border-bottom: 1px solid var(--border-hairline); font-size: 0.92rem; }
+.svc-table thead th { color: var(--text-muted); font-weight: 500; }
+.svc-table tbody th { color: #ffffff; font-weight: 500; }
+.svc-table td { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.svc-table tr:last-child th, .svc-table tr:last-child td { border-bottom: 0; }
+.svc-note { margin-top: 0.8rem; font-size: 0.88rem; }
+.svc-list { display: grid; gap: clamp(2.5rem, 5vw, 4rem); }
+.svc, .svc-area { display: grid; grid-template-columns: 1.2fr 0.8fr; gap: clamp(1.5rem, 4vw, 3.5rem); align-items: center; }
+.svc h2 { margin-bottom: 0.4rem; }
+.svc-page .svc-price { font-size: 1.5rem; font-weight: 700; color: #ffffff; }
+.svc-page .svc-meta { font-size: 0.88rem; color: var(--accent-gold); margin-bottom: 1rem; }
+.svc ul { margin: 1rem 0 1.5rem; padding-left: 1.1rem; list-style: disc; }
+.svc li { margin-bottom: 0.35rem; }
+.svc blockquote { margin: 0 0 1.5rem; padding-left: 1rem; border-left: 2px solid var(--border-gold); color: var(--text-secondary); line-height: 1.6; }
+.svc cite { display: block; margin-top: 0.5rem; font-style: normal; font-size: 0.85rem; color: var(--text-muted); }
+.svc-page figure { margin: 0; }
+.svc-page figure img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; border-radius: var(--radius-md); }
+#interior-detailing figure img { aspect-ratio: 1; }
+.svc-page figcaption { margin-top: 0.5rem; font-size: 0.82rem; color: var(--text-muted); }
+.svc-addons { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 0 2.5rem; }
+.svc-addons li { display: flex; justify-content: space-between; gap: 1rem; padding: 0.75rem 0; border-bottom: 1px solid var(--border-hairline); }
+.svc-addons strong { color: #ffffff; font-weight: 600; white-space: nowrap; }
+.svc-area p + p { margin-top: 1rem; }
+.svc-faq { max-width: 820px; padding-bottom: clamp(3rem, 6vw, 5rem); }
+.svc-faq details { border-bottom: 1px solid var(--border-hairline); }
+.svc-faq summary { padding: 1.1rem 0; color: #ffffff; font-weight: 500; cursor: pointer; }
+.svc-faq details p { padding-bottom: 1.2rem; }
+@media (max-width: 760px) {
+  .svc, .svc-area, .svc-addons { grid-template-columns: 1fr; }
+}

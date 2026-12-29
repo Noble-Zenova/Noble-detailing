@@ -1,3 +1,13 @@
+# Google search improvements — 29 December 2026
+
+1. **/services is back as a real page.** The redirect in netlify.toml never worked on the live site, so the old page stayed open with outdated prices ($159 interior, plus $79 and $120 exterior packages the booking form no longer has). Google already lists /services, so it now shows every package, price and add-on from `booking/catalog.js`. A test fails if the two ever differ.
+2. Home page: the main heading now says what we do and where. The top buttons are "Book Online" and "Services & Prices". Two new questions.
+3. Canonical links and the sitemap use the addresses Google already uses (/about, /booking), without .html.
+4. Business data for Google: a detailing business instead of an auto repair shop, with real photos and service prices.
+5. Pictures are kept by the browser for a week. When you replace a picture, give it a new file name.
+
+Not changed: prices, the booking form, the menu.
+
 # Royal Club sign-up page — 29 December 2026
 
 1. ✅ **Join without booking:** new `/royal-club` page (perks, then details, then Stripe). Linked from the menu, home page and booking page.

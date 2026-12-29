@@ -1726,3 +1726,7 @@ main > .section-space:first-of-type {
   padding: 0.9rem 2rem;
   font-size: 1rem;
 }
+
+.booking-help { padding: 0 1.5rem 2.5rem; text-align: center; color: var(--text-secondary); font-size: 0.92rem; }
+.booking-help a { color: var(--accent-gold); text-decoration: underline; text-underline-offset: 3px; }
+.section-header-clean .member-price, .faq-body .member-price { display: inline; font-size: inherit; margin: 0; }
