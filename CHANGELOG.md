@@ -4,7 +4,8 @@
 2. Home page: the main heading now says what we do and where. The top buttons are "Book Online" and "Services & Prices". Two new questions.
 3. Canonical links and the sitemap use the addresses Google already uses (/about, /booking), without .html.
 4. Business data for Google: a detailing business instead of an auto repair shop, with real photos and service prices.
-5. Pictures are kept by the browser for a week. When you replace a picture, give it a new file name.
+5. A one week picture cache was added to netlify.toml, but the live site does not use it yet. When you replace a picture, give it a new file name.
+6. Opening hours on the Contact page now match Google (owner's choice): Monday to Friday 9:30 AM to 7 PM, weekends 10 AM to 6 PM.
 
 Not changed: prices, the booking form, the menu.
 
