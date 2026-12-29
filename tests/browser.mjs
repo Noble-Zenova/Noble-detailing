@@ -5,6 +5,7 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 import catalog from '../booking/catalog.js';
 
+const dateToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 const root = path.resolve(import.meta.dirname, '..');
 const server = createServer(async (req, res) => {
   try {
@@ -126,7 +127,7 @@ try {
   // Online payment on: running total on every step, choose pay now or card on file, go to Stripe, come back confirmed.
   royalClubEnabled = false; paymentsEnabled = true;
   await page.reload(); await choosePackage(0); await fill('model', 'Honda Civic');
-  await expect(page.locator('.running-total')).toContainText('$' + catalog.price([{ packageId: 0, vehicleType: 0, addons: {} }], 'mobile', false).total);
+  await expect(page.locator('.running-total')).toContainText('$' + catalog.price([{ packageId: 0, vehicleType: 0, addons: {} }], catalog.mobileOn(dateToday) ? 'mobile' : 'shop', false).total);
   await next(); await page.locator('[name="location"][value="shop"]').check();
   await expect(page.locator('.running-total')).toContainText('$189');
   await next();

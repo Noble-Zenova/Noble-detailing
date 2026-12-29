@@ -104,6 +104,30 @@ test('evening and weekend times beyond 14 days are reserved for members', async 
   assert.match(result.body.error, /reserved for Royal Club members/);
 });
 
+test('mobile bookings only see, take and move to dates in the mobile season', async () => {
+  const { call, complete } = setup();
+  const first = catalog.nextMobileDate(weekday(3)), year = first.slice(0, 4);
+  const months = async (month, patch) => Object.keys((await call('/availability', { month, vehicles: [{}], ...patch })).body.dates);
+  // The next season edge that can be booked: April 15 opening or November 20 closing.
+  const edge = first.endsWith('-04-15') ? [year + '-04', '04-15', '04-14'] : [year + '-11', '11-20', '11-21'];
+  const mobile = await months(edge[0], { location: 'mobile' }), shop = await months(edge[0], { location: 'shop' });
+  assert.ok(mobile.includes(year + '-' + edge[1]) && !mobile.includes(year + '-' + edge[2]));
+  assert.ok(shop.includes(year + '-' + edge[2]));
+
+  let date = first;
+  while ([0, 6].includes(new Date(date + 'T12:00:00Z').getUTCDay())) date = addDays(date, 1);
+  const made = await call('/bookings', request(date, catalog.slots(date)[0].id, { location: 'mobile', address: { street: '1 Main St', city: 'Ottawa', postal: 'K2V 0A1' }, paymentMethod: 'card' }));
+  assert.equal(made.status, 200);
+  complete('cs_test_1', { setup_intent: 'seti_test' });
+  const token = (await call('/bookings/confirm', { checkoutId: 'cs_test_1' })).body.manageUrl.split('manage=')[1];
+  const winter = weekday(3).slice(5) > '11-20' || weekday(3).slice(5) < '04-15' ? weekday(3) : year + '-12-15';
+  const moved = await call('/manage/reschedule', { token, date: winter, slotId: catalog.slots(winter)[0].id });
+  assert.equal(moved.status, 400);
+  assert.match(moved.body.error, /April 15 to November 20/);
+  // The location comes from the booking itself, not from what the browser sends.
+  assert.ok(!(await months(winter.slice(0, 7), { manageToken: token, location: 'shop' })).includes(winter));
+});
+
 test('pay now: slot is held during checkout, confirmed and emailed only after payment', async () => {
   const { call, complete, messages, stripeCalls, booked } = setup();
   const date = weekday(3), slot = catalog.slots(date)[0];

@@ -16,6 +16,7 @@ import {
     reserve,
     text,
     validDate,
+    checkMobileSeason,
 } from "./lib/rules.mjs";
 import {
     PHONE,
@@ -400,6 +401,7 @@ async function reschedule(input) {
     if (!slot || pastSlot(date, slot.time)) fail("Choose an available future time.");
     if (slot.id === record.data.slot.id) fail("Choose a different time.");
     checkPriority(date, slot, record.receipt.membershipActive);
+    checkMobileSeason(record.data.location, date);
     const slots = store("slots"),
         old = record.data;
     await reserve(slots, slot.id, id, old.vehicles.length);
@@ -682,9 +684,11 @@ export default async function handler(request, context) {
             if (!Number.isInteger(count) || count < 1 || count > catalog.slotCapacity)
                 fail(`An appointment can take up to ${catalog.slotCapacity} vehicles.`);
             // Evening/weekend priority: members (or a member's booking being rescheduled) see every time.
-            const member = input.manageToken
-                ? (await managed(input.manageToken)).record.receipt.membershipActive
+            const managing = input.manageToken && (await managed(input.manageToken)).record;
+            const member = managing
+                ? managing.receipt.membershipActive
                 : await memberActive(session);
+            const place = managing ? managing.data.location : input.location;
             const today = dateNow();
             await Promise.all(
                 Array.from({ length: 31 }, async (_, index) => {
@@ -696,6 +700,7 @@ export default async function handler(request, context) {
                     } catch {
                         return;
                     }
+                    if (place === "mobile" && !catalog.mobileOn(date)) return;
                     const available = await Promise.all(
                         catalog.slots(date).map(async (slot) => {
                             if (pastSlot(date, slot.time)) return null;

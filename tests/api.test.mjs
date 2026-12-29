@@ -146,7 +146,7 @@ test('API verifies payments, enforces capacity, retries email safely, and delive
     assert.equal(messages.at(-2).reply_to, input.contact.email);
     assert.equal(messages.at(-1).to[0], input.contact.email);
     assert.match(messages.at(-1).subject, /Booking confirmed/);
-    const q = await call('/quotes', { ...input.contact, vehicleType: 'Sedan', year: '2020', make: 'Toyota', model: 'Camry', colour: 'Black', condition: 'Swirls', location: 'mobile', address: '123 Main Street, Ottawa', date, time: '15:00', notes: 'Call first', idempotencyKey: 'quote-request-12345' });
+    const q = await call('/quotes', { ...input.contact, vehicleType: 'Sedan', year: '2020', make: 'Toyota', model: 'Camry', colour: 'Black', condition: 'Swirls', location: 'mobile', address: '123 Main Street, Ottawa', date: catalog.nextMobileDate(date), time: '15:00', notes: 'Call first', idempotencyKey: 'quote-request-12345' });
     assert.equal(q.status, 200);
     assert.match(messages.at(-1).text, /Paint concerns: Swirls/);
     assert.match(messages.at(-1).text, /Notes: Call first/);
