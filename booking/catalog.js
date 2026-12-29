@@ -5,8 +5,8 @@ const NobleCatalog = (() => {
   const packages = [
     ['Deep Interior Detail', 'A fresh start for your cabin.', 189, 159, ['Full interior vacuum, including seats and crevices', 'Steam cleaning of interior surfaces', 'Fabric shampoo and extraction', 'Dashboard, console and door panel cleaning', 'Interior windows and mirrors', 'Interior finishing and final inspection']],
     ['Interior Rescue & Gloss Wash', 'Deep interior care with a clean, glossy exterior.', 229, 199, ['Everything in Deep Interior Detail', 'Exterior foam and gentle hand wash', 'Wheels and tires cleaned', 'Tire dressing for a fresh finish', 'Exterior glass cleaned', 'Hand drying and final inspection']],
-    ['Noble Royal Full Package', 'Our signature full interior and exterior treatment.', 239, 209, ['Full interior vacuum, steam cleaning and shampoo', 'Dashboard, console, door panels and interior glass', 'Full exterior hand wash, wheels and tires', 'Clay treatment to remove bonded contamination', 'Protective wax finish', 'Premium-quality products throughout', '1-week guarantee']],
-    ['Ceramic Coating', 'Triple foam bath and CarPro CQuartz UK 3.0 ceramic coating.', 299, 269, ['Triple foam bath', 'Decon wash with iron remover', 'Clay bar treatment', 'CarPro CQuartz UK 3.0 ceramic coating', 'Lasts 3–5 years', '3-year warranty from Noble Detailing', 'Hydrophobic finish that repels water']],
+    ['Noble Royal Full Package', 'Our signature full interior and exterior treatment.', 239, 209, ['Full interior vacuum, steam cleaning and shampoo', 'Dashboard, console, door panels and interior glass', 'Full exterior hand wash, wheels and tires', 'Protective wax finish', 'Premium-quality products throughout', '1-week guarantee']],
+    ['Ceramic Coating', 'Triple foam bath and CarPro CQuartz UK 4.0 ceramic coating.', 299, 269, ['Triple foam bath', 'Decon wash with iron remover', 'CarPro CQuartz UK 4.0 ceramic coating', 'Lasts 3–5 years', '3-year warranty from Noble Detailing', 'Hydrophobic finish that repels water']],
     ['Paint Correction', 'A personalised plan for your paintwork.', null, null, ['Assessment of swirls, scratches and fading', 'Correction plan tailored to paint condition', 'Machine correction suited to your vehicle', 'Gloss refinement and final inspection', 'Personalised quote before work begins']],
     ['Mobile Tire Swap (on-rim)', 'Seasonal change at your driveway.', 69, 39, ['Swap your mounted seasonal wheels', 'Wheel torque check', 'Tire pressure check and adjustment', 'Final safety check', 'Mobile service at your address']],
   ];
@@ -59,7 +59,11 @@ const NobleCatalog = (() => {
   const prioritySlot = (date, time) => time >= '160000' || [0, 6].includes(new Date(date + 'T12:00:00Z').getUTCDay());
   const daysBetween = (from, to) => Math.round((Date.parse(to + 'T12:00:00Z') - Date.parse(from + 'T12:00:00Z')) / 86400000);
   const guestCanBook = (date, time, today) => !prioritySlot(date, time) || daysBetween(today, date) <= priorityWindowDays;
-  const mobileServiceAvailable = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()) >= '2027-04-15';
+  // Mobile detailing season: appointments from April 15 to November 20, every year.
+  const mobileSeason = 'April 15 to November 20';
+  const mobileOn = date => date.slice(5) >= '04-15' && date.slice(5) <= '11-20';
+  // The given date if it is in season, otherwise the next April 15.
+  const nextMobileDate = date => mobileOn(date) ? date : Number(date.slice(0, 4)) + (date.slice(5) > '11-20' ? 1 : 0) + '-04-15';
   const arrivalTimes = ['0930', '1200', '1400', '1600', '1800'];
   function slots(date) {
     return arrivalTimes.map(arrival => {
@@ -68,7 +72,7 @@ const NobleCatalog = (() => {
       return { id: date + 'T' + time, time, label: `${hour % 12 || 12}:${arrival.slice(2)} ${hour >= 12 ? 'PM' : 'AM'}` };
     });
   }
-  return { packages, vehicles, extras, sizeFee, extraMax, price, memberDiscount, mobileFee, slots, slotCapacity, mobileServiceAvailable, taxRate, withTaxCents, priorityWindowDays, prioritySlot, guestCanBook };
+  return { packages, vehicles, extras, sizeFee, extraMax, price, memberDiscount, mobileFee, slots, slotCapacity, mobileSeason, mobileOn, nextMobileDate, taxRate, withTaxCents, priorityWindowDays, prioritySlot, guestCanBook };
 })();
 if (typeof module !== 'undefined') module.exports = NobleCatalog;
 else window.NOBLE_CATALOG = NobleCatalog;

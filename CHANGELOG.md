@@ -3,7 +3,49 @@
 1. ✅ **Join without booking:** new `/royal-club` page (perks, then details, then Stripe). Linked from the menu, home page and booking page.
 2. ✅ **Emails:** the member gets a welcome email and the owner is told about every new member, including people who join while booking.
 3. ✅ ⚠️ **Member prices are now $30 off every bookable package.** Changed: Royal Full $239 → $209, Ceramic $299 → $269, Tire Swap $49 → $39 for members. Regular prices are unchanged.
-4. ✅ **Mobile fee** is $39 (was $29). Mobile stays unavailable until April 15, 2027.
+4. ✅ **Mobile fee** is $39 (was $29). The mobile season (April 15 to November 20) is unchanged.
+
+# Booking form follows the mobile season — 29 December 2026
+
+1. Mobile can only be booked for appointments from April 15 to November 20, every year. Before, it opened on April 15, 2027 and never closed.
+2. The same rule applies to custom times, moving a booking, and paint correction quotes.
+3. Customers can book a mobile date ahead of the season. In winter the form starts on the shop.
+
+Not changed: prices, the $29 mobile fee, and shop bookings.
+
+# Facebook tracking and mobile season — 28 December 2026
+
+1. Meta Pixel removed from the website code, because Netlify already adds the same pixel (1655673162287217) to every page and visits were counted twice. **Keep the Netlify snippet: it is now the only copy.**
+2. The booking form's frame no longer counts the same visit again on the booking page.
+3. Home, About and Contact pages now say detailing is done at the Carp shop all year, and at the customer's address from April 15 to November 20.
+4. Private booking links (manage and checkout) are no longer sent to Meta. The Netlify copy of the pixel did not skip them.
+5. Google rating on the home page changed from 4.9 to 5.0, to match the Google profile (5.0 from 143 reviews on 28 December 2026) and the About page.
+
+Not changed: how the booking form works, and all prices.
+
+# Interior package name and price — 28 December 2026
+
+1. "Interior & Basic Exterior" is now "Interior Rescue & Gloss Wash" on the home and services pages, the same name as the booking page.
+2. Its price is $229 on the home page and in the price calculator (was $199), with "$199 with Royal Club membership" beside it, linked to the booking page, where people join.
+3. "Permanent hydrophobic" is now "Long-lasting hydrophobic".
+4. "Hot-water extraction" is now "shampoo extraction" on the home and services pages.
+5. Clay bar removed from the Ceramic Coating package and clay treatment removed from the Noble Royal package, on the home, services and booking pages and in the price calculator. The "Clay treatment + wax" add-on stays.
+6. Price calculator: package prices now use the booking page's size extras. Interior Rescue & Gloss Wash and Noble Royal: pickup truck +$19, 7–8 seat SUV and van +$29, others +$0. Ceramic Coating: SUVs +$59, truck and van +$99, others +$0. Supercars show the sedan price. The SUV and truck/van buttons are split to match booking.
+7. Calculator add-ons now use the booking prices: engine bay $39 (was $45) and pet hair $39 (was $35).
+8. The 2 Step Mirror Finish ($899) is removed from the price calculator and the services page.
+
+Not changed: all other prices. The booking page already charged $229, and $199 for members. Booking emails never mentioned clay.
+
+# Web address and shop details — 28 December 2026
+
+1. Web address changed from nobledetailing.ca to noble-detailing.ca in all 21 places.
+2. Mobile detailing removed from the main pages, including one home page review that described a home visit.
+3. Shop address (138 Wescar Lane, Unit 2, Carp, Ontario) and "Serving Kanata, Stittsville and Ottawa" added to every page footer, the home and contact pages, and the business data Google reads.
+4. Towns added to page titles and descriptions; booking page added to the sitemap.
+5. CQuartz UK 3.0 changed to CQuartz UK 4.0 on the home and services pages.
+6. Booking form and emails: shop address changed from Kanata to Carp, and CQuartz UK 3.0 to 4.0 (wording only).
+
+Not changed: prices, how booking works, and the mobile option in the booking form (it reopens on 15 April 2027, as before).
 
 # Client feedback — 12 December 2026
 

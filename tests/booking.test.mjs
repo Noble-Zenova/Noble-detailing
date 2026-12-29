@@ -76,3 +76,25 @@ test('atomic capacity allows only two cars under concurrent requests and retries
   await reserve(store, 'slot', id, 1);
   assert.equal(Object.keys(record).length, 2);
 });
+test('mobile follows the appointment date: April 15 to November 20 every year', () => {
+  const open = d => catalog.mobileOn(d);
+  for (const d of ['2027-04-15', '2027-07-01', '2027-11-20', '2028-04-15']) assert.ok(open(d), d);
+  for (const d of ['2026-12-29', '2027-04-14', '2027-11-21', '2028-01-10']) assert.ok(!open(d), d);
+  assert.equal(catalog.nextMobileDate('2026-12-29'), '2027-04-15');
+  assert.equal(catalog.nextMobileDate('2027-02-01'), '2027-04-15');
+  assert.equal(catalog.nextMobileDate('2027-06-01'), '2027-06-01');
+
+  const today = new Date().toISOString().slice(0, 10);
+  const next = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
+  const inSeason = catalog.nextMobileDate(next);
+  const winter = next.slice(5) > '11-20' || next.slice(5) < '04-15' ? next : today.slice(0, 4) + '-12-15';
+  const address = { street: '1 Main St', city: 'Ottawa', postal: 'K2V 0A1' };
+  const mobile = d => ({ ...request(), location: 'mobile', address, date: d, slotId: catalog.slots(d)[0].id });
+  assert.equal(booking(mobile(inSeason)).location, 'mobile');
+  assert.throws(() => booking(mobile(winter)), /April 15 to November 20/);
+  assert.throws(() => booking({ ...mobile(winter), customTime: '14:15' }), /April 15 to November 20/);
+  assert.equal(booking({ ...request(), date: winter, slotId: catalog.slots(winter)[0].id }).location, 'shop');
+  const q = { ...customer, vehicleType: 'SUV', year: '2020', make: 'Toyota', model: 'RAV4', colour: 'Blue', condition: 'Swirls', time: '14:00', location: 'mobile', address: '1 Main St' };
+  assert.equal(quote({ ...q, date: inSeason }).location, 'mobile');
+  assert.throws(() => quote({ ...q, date: winter }), /April 15 to November 20/);
+});

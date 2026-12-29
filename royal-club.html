@@ -33,28 +33,11 @@
   <link rel="stylesheet" href="css/style.css" />
   <link rel="stylesheet" href="css/royal-club.css" />
 
-  <!-- Meta Pixel Code -->
-  <script>
-  // The return link from Stripe holds a payment reference, and the pixel reports the page URL: skip it there.
-  if (!/[?&]checkout=/.test(location.search)) {
-  !function(f,b,e,v,n,t,s)
-  {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
-  n.callMethod.apply(n,arguments):n.queue.push(arguments)};
-  if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
-  n.queue=[];t=b.createElement(e);t.async=!0;
-  t.src=v;s=b.getElementsByTagName(e)[0];
-  s.parentNode.insertBefore(t,s)}(window, document,'script',
-  'https://connect.facebook.net/en_US/fbevents.js');
-  fbq('init', '1655673162287217');
-  fbq('track', 'PageView');
-  }
-  </script>
-  <!-- End Meta Pixel Code -->
+  <!-- Netlify adds the Meta Pixel just before the closing head tag. The return link from Stripe (?checkout=)
+       holds a payment reference and the pixel reports the page URL, so turn it off there. Keep this script above it. -->
+  <script>if (/[?&]checkout=/.test(location.search)) window.fbq = function () {};</script>
 </head>
 <body>
-  <!-- Meta Pixel (no JavaScript) -->
-  <noscript><img height="1" width="1" style="display:none" alt=""
-    src="https://www.facebook.com/tr?id=1655673162287217&amp;ev=PageView&amp;noscript=1" /></noscript>
 
   <!-- ==========================================================================
        1. NAVIGATION BAR
@@ -168,7 +151,7 @@
           <article class="club-perk">
             <p class="club-figure">$0 <s>$39</s></p>
             <h2>No mobile fee, ever</h2>
-            <p>When we come to your driveway, members don’t pay the $39 mobile fee.<span id="clubWinter"> Mobile service is paused for the winter and returns April 15, 2027.</span></p>
+            <p>When we come to your driveway, members don’t pay the $39 mobile fee. Mobile service runs from April 15 to November 20.</p>
           </article>
         </div>
         <div class="club-cta">
@@ -229,6 +212,7 @@
             <span>NOBLE DETAILING</span>
           </div>
           <p style="font-size: 0.85rem; color: var(--text-muted);">Precision Automotive Artistry & Ceramic Protection.</p>
+          <p class="footer-address"><a href="https://www.google.com/maps/search/?api=1&amp;query=138+Wescar+Lane+Unit+2+Carp+Ontario" target="_blank" rel="noopener">138 Wescar Lane, Unit 2, Carp, Ontario</a><br>Serving Kanata, Stittsville and Ottawa</p>
         </div>
         <div style="display: flex; gap: 2rem; font-size: 0.85rem; color: var(--text-secondary);">
           <a href="tel:+16138799461">📞 +1 (613) 879-9461</a>
@@ -240,16 +224,17 @@
       <div class="footer-service-area">
         <div class="footer-service-area-label">Areas We Serve</div>
         <div class="footer-cities-row">
-          <span class="footer-city-pill">Ottawa</span>
-          <span class="footer-city-pill">Gatineau</span>
           <span class="footer-city-pill">Kanata</span>
-          <span class="footer-city-pill">Barrhaven</span>
-          <span class="footer-city-pill">Orléans</span>
-          <span class="footer-city-pill">Nepean</span>
-          <span class="footer-city-pill">Gloucester</span>
           <span class="footer-city-pill">Stittsville</span>
+          <span class="footer-city-pill">Carp</span>
+          <span class="footer-city-pill">Nepean</span>
+          <span class="footer-city-pill">Barrhaven</span>
+          <span class="footer-city-pill">Ottawa</span>
+          <span class="footer-city-pill">Orléans</span>
+          <span class="footer-city-pill">Gloucester</span>
           <span class="footer-city-pill">Manotick</span>
           <span class="footer-city-pill">Rockland</span>
+          <span class="footer-city-pill">Gatineau</span>
           <span class="footer-city-pill">&amp; Surrounding Areas</span>
         </div>
       </div>
@@ -336,7 +321,6 @@
   </form>
 
   <script src="js/main.js"></script>
-  <script src="booking/catalog.js"></script>
   <script src="js/royal-club.js"></script>
 </body>
 </html>

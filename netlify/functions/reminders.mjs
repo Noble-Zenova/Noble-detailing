@@ -49,7 +49,7 @@ function message(record, type, now) {
     const when = `${type === "day" ? "tomorrow" : "today"}, ${prettyDate(d.date)} at ${d.slot.label}`;
     const where =
         d.location === "shop"
-            ? `At our Kanata shop: ${d.address}`
+            ? `At our Carp shop: ${d.address}`
             : `We're coming to you at: ${Object.values(d.address).filter(Boolean).join(", ")}\nPlease make space in the driveway and remove valuables.`;
     const cars = d.vehicles.length === 1 ? "1 vehicle" : `${d.vehicles.length} vehicles`;
     return {

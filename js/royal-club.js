@@ -19,9 +19,6 @@
     return result;
   };
 
-  // The winter note goes away by itself when mobile service is back.
-  if (window.NOBLE_CATALOG?.mobileServiceAvailable()) $('clubWinter').remove();
-
   const form = $('clubForm'), error = $('clubError'), button = form.querySelector('button');
   const label = button.textContent;
   const setBusy = busy => {

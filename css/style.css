@@ -954,6 +954,16 @@ main > .section-space:first-of-type {
   color: var(--text-muted);
 }
 
+.member-price {
+  display: inline-block;
+  margin-top: 0.35rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--accent-gold);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .package-item-list {
   list-style: none;
   display: flex;
@@ -990,7 +1000,7 @@ main > .section-space:first-of-type {
 
 .vehicle-selector-row {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 0.8rem;
   margin-bottom: 2rem;
 }
@@ -1083,7 +1093,7 @@ main > .section-space:first-of-type {
 /* 10. REFINED GOOGLE REVIEWS & FAQ */
 .reviews-grid-clean {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 1.5rem;
 }
 
@@ -1438,6 +1448,12 @@ main > .section-space:first-of-type {
 /* ==========================================================================
    FOOTER — SERVICE AREA STRIP
    ========================================================================== */
+.footer-address {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  margin-top: 0.5rem;
+}
+
 .footer-service-area {
   border-top: 1px solid var(--border-hairline);
   padding: 1.4rem 0 0 0;

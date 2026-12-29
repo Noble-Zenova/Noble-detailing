@@ -13,8 +13,8 @@ const stepNames = [
     "Add-ons",
     "Confirm",
 ];
-const { packages, vehicles, extras, sizeFee, extraMax, slotCapacity, mobileServiceAvailable } = window.NOBLE_CATALOG;
-const shop = "138 Wescar Lane, Unit 2, Kanata";
+const { packages, vehicles, extras, sizeFee, extraMax, slotCapacity, mobileSeason, mobileOn, nextMobileDate } = window.NOBLE_CATALOG;
+const shop = "138 Wescar Lane, Unit 2, Carp, Ontario";
 const directions = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(shop);
 const PHONE = "+1 (613) 879-9461";
 // Online payment (pay now or card on file) is on when the server says so.
@@ -43,7 +43,7 @@ const state = {
     step: 1,
     car: 0,
     cars: [newCar()],
-    location: "mobile",
+    location: mobileOn(today) ? "mobile" : "shop",
     address: {},
     contact: {},
     month: today.slice(0, 7),
@@ -185,8 +185,8 @@ function promise() {
     const atShop =
         state.step === 3 && state.location === "shop" && !state.screen;
     return `<aside class="promise"><p class="eyebrow">THE NOBLE STANDARD</p>
-    <h2>${atShop ? "A premium detail.<br>At our Kanata shop." : "Premium care.<br>On your terms."}</h2>
-    <p class="description">${atShop ? shop : "At your driveway or our Kanata shop.<br>A fresh start for every journey."}</p><hr>
+    <h2>${atShop ? "A premium detail.<br>At our Carp shop." : "Premium care.<br>On your terms."}</h2>
+    <p class="description">${atShop ? shop : "At your driveway or our Carp shop.<br>A fresh start for every journey."}</p><hr>
     ${state.paymentsEnabled ? '<strong>Pay now or save a card.</strong><p class="muted">Choose your service. Pick a time.<br>A saved card is charged after your detail.</p>' : '<strong>No card needed to book.</strong><p class="muted">Choose your service. Pick a time.<br>Pay after your detail.</p>'}
     <div class="box">${ticks(["Kid-safe, low-scent products", "Rain or shine", shop])}</div></aside>`;
 }
@@ -255,12 +255,7 @@ function locationPage() {
             mobile,
             "We come to you",
             "At your home or workplace",
-            !mobileServiceAvailable()
-                ? "Unavailable until April 15, 2027 · severe weather"
-                : state.membership
-                  ? "No mobile fee · Royal Club"
-                  : `+${money(window.NOBLE_CATALOG.mobileFee)} mobile fee`,
-            !mobileServiceAvailable(),
+            mobileSeason + " · " + (state.membership ? "no mobile fee" : `+${money(window.NOBLE_CATALOG.mobileFee)} mobile fee`),
         ) +
         choice(
             "location",
@@ -276,8 +271,8 @@ function locationPage() {
     if (!mobile)
         return panel(
             title("See you at the shop.", "A premium detail. No mobile fee.") +
-                (!mobileServiceAvailable() ? '<p class="notice">Mobile service is unavailable until April 15, 2027 due to severe weather. We recommend booking at our shop.</p>' : "") + locationOptions +
-                `<div class="box stack"><p class="muted">KANATA</p><h2>138 Wescar Lane</h2><p>Unit 2</p>
+                locationOptions +
+                `<div class="box stack"><p class="muted">CARP, ONTARIO</p><h2>138 Wescar Lane</h2><p>Unit 2</p>
       <p class="muted">3 min from Tanger Outlets<br>8 min from Canadian Tire Centre</p>${link("Get directions ↗", directions, "_blank")}</div>
       <p class="muted">Standard arrivals daily · 9:30 AM–6:00 PM</p>`,
             footer(),
@@ -285,7 +280,7 @@ function locationPage() {
     const a = state.address;
     return panel(
         title("Your place or ours?", "Mobile selected. Where should we come?") +
-            (!mobileServiceAvailable() ? '<p class="notice">Mobile service is unavailable until April 15, 2027 due to severe weather. Please choose our shop.</p>' : "") +
+            (!mobileOn(today) ? `<p class="notice">Mobile service runs from ${mobileSeason}. The first mobile date is ${prettyDate(nextMobileDate(today), true)}.${mustMobile() ? "" : " For an earlier date, choose our shop."}</p>` : "") +
             locationOptions +
             field(
                 "Service address *",
@@ -331,7 +326,8 @@ function calendarBody(cells, first) {
       <button type="button" data-action="month" data-value="1" aria-label="Next month">›</button></div>
       <div class="calendar">${[..."MTWTFSS"].map((c) => `<span class="muted">${c}</span>`).join("")}${cells.join("")}</div></div>
       ${state.busy ? '<p class="muted" role="status">Checking availability…</p>' : ""}
-      ${!state.busy && !Object.values(state.slots).some((list) => list.length) ? '<p class="muted">No standard slots available. Select a date to request a custom time.</p>' : ""}
+      ${state.location === "mobile" ? `<p class="muted">Mobile dates run from ${mobileSeason}.</p>` : ""}
+      ${!state.busy && Object.keys(state.slots).length && !Object.values(state.slots).some((list) => list.length) ? '<p class="muted">No standard slots available. Select a date to request a custom time.</p>' : ""}
       ${
           state.date
               ? `<strong>${prettyDate(state.date, true)}</strong><div class="two">${slots
@@ -472,7 +468,7 @@ function reviewPage() {
     <dl class="box summary">
       ${row("YOUR PACKAGE", state.cars.map((item) => esc(packages[item.packageId][0])).join("<br>"), 1)}
       ${row("VEHICLE", state.cars.map((item) => esc(item.model + " · " + vehicles[item.vehicleType][0])).join("<br>"), 2)}
-      ${row("LOCATION", esc(state.location === "mobile" ? "Mobile · " + state.cars.length + (state.cars.length === 1 ? " car" : " cars") : "Shop · Kanata") + "<br>" + esc(serviceAddress()), 3)}
+      ${row("LOCATION", esc(state.location === "mobile" ? "Mobile · " + state.cars.length + (state.cars.length === 1 ? " car" : " cars") : "Shop · Carp") + "<br>" + esc(serviceAddress()), 3)}
       ${row("WHEN", esc(appointment()), 4)}
       ${row("YOUR DETAILS", esc(state.contact.fullName + " · " + state.contact.email), 5)}
       ${row("ADD-ONS", selected.map(esc).join("<br>") || "None selected", 7)}
@@ -533,7 +529,7 @@ function confirmedPage() {
           )
           .join("")}</dl></div>
     <h2>${esc(appointment())}</h2>
-    <p>${r.pending ? "Requested service location:" : state.location === "mobile" ? "We’re coming to you at:" : "Your Kanata shop appointment:"}<br>${esc(serviceAddress())}</p>
+    <p>${r.pending ? "Requested service location:" : state.location === "mobile" ? "We’re coming to you at:" : "Your Carp shop appointment:"}<br>${esc(serviceAddress())}</p>
     ${state.location === "mobile" ? '<p class="muted">Please make space in the driveway and remove valuables.</p>' : link("Get directions ↗", directions, "_blank")}
     <p class="muted">${config.demo ? "No appointment was reserved and no email or text was sent." : "Your booking reference is " + esc(r.reference) + "."}</p>
     ${url(r.calendarUrl) ? link("Add to calendar", r.calendarUrl) : config.demo ? btn("Add sample to calendar", "calendar", true) : ""}
@@ -722,7 +718,8 @@ function sampleSlots(month) {
         if (
             !Number.isFinite(+date) ||
             date.toISOString().slice(0, 10) !== day ||
-            day < today
+            day < today ||
+            (state.location === "mobile" && !mobileOn(day))
         )
             continue;
         slots[day] = window.NOBLE_CATALOG.slots(day);
@@ -783,7 +780,15 @@ function go(step) {
     state.screen = "";
     state.step = step;
     state.error = "";
-    if (step === 4) return loadSlots(true);
+    if (step === 4) {
+        // Open the calendar on the first month that has mobile dates.
+        if (state.location === "mobile" && !state.date) {
+            const from = state.month === today.slice(0, 7) ? today : state.month + "-01";
+            const last = state.month + "-31";
+            if (!mobileOn(from) && nextMobileDate(from) > last) state.month = nextMobileDate(from).slice(0, 7);
+        }
+        return loadSlots(true);
+    }
     render(true);
 }
 function error(message) {
@@ -878,6 +883,7 @@ booking.addEventListener("change", (event) => {
     }
     if (name === "location") {
         state.location = value;
+        state.month = today.slice(0, 7);
         invalidateSlot();
         render(true);
     }
@@ -1002,10 +1008,6 @@ booking.addEventListener("submit", async (event) => {
         }
         return go(3);
     }
-    if (
-        state.step === 3 &&
-        state.location === "mobile" && !mobileServiceAvailable()
-    ) return error("Mobile service is unavailable until April 15, 2027 due to severe weather. Please choose our shop.");
     if (
         state.location === "mobile" &&
         (!state.address.street?.trim() || !state.address.city?.trim())
@@ -1513,7 +1515,7 @@ function quotePage() {
                 'required maxlength="1000"',
             ) +
             `<label class="field">Notes (optional)<textarea name="notes" maxlength="2000">${esc(q.notes)}</textarea></label>
-    <label class="field">Service location<select name="location" required><option value="shop" ${q.location !== "mobile" ? "selected" : ""}>At the shop · ${shop}</option><option value="mobile" ${q.location === "mobile" ? "selected" : ""}>Mobile · my address</option></select></label>` +
+    <label class="field">Service location<select name="location" required><option value="shop" ${q.location !== "mobile" ? "selected" : ""}>At the shop · ${shop}</option><option value="mobile" ${q.location === "mobile" ? "selected" : ""}>Mobile · my address (${mobileSeason})</option></select></label>` +
             field(
                 "Address (required for mobile)",
                 "address",
@@ -1579,6 +1581,8 @@ async function submitQuote() {
     state.quote = Object.fromEntries(new FormData(form));
     if (state.quote.location === "mobile" && !state.quote.address.trim())
         return error("Enter your mobile service address.");
+    if (state.quote.location === "mobile" && !mobileOn(state.quote.date))
+        return error(`Mobile service runs from ${mobileSeason}. Choose a date in that season, or our shop.`);
     await withRequest(
         async () => {
             const signature = JSON.stringify(state.quote);

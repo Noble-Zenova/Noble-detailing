@@ -350,12 +350,9 @@ export async function confirmMembership(checkout) {
             console.error("Member details not saved to Stripe:", error.name);
         }
     }
-    const mobileNote = catalog.mobileServiceAvailable()
-        ? ""
-        : ". Mobile service is paused for the winter and returns April 15, 2027.";
     await sendMail(
         "Welcome to the Royal Club",
-        `Hello${name ? " " + name : ""},\n\nYou're officially a Royal Club member. Your membership is active now.\n\nYour perks:\n- $${catalog.memberDiscount} off every service, on every car\n- No mobile fee, ever (normally $${catalog.mobileFee})${mobileNote}\n- Priority evening and weekend times\n\nTo use them, log in with this email address before you book and your member prices apply automatically:\n${siteOrigin()}/booking?member=1\n\nPaid today: ${money(CLUB_AMOUNT)} including HST. Your membership renews yearly at the same price. You can cancel any time from My account.\n\nQuestions? Reply to this email or call ${PHONE}.\n\nNoble Detailing`,
+        `Hello${name ? " " + name : ""},\n\nYou're officially a Royal Club member. Your membership is active now.\n\nYour perks:\n- $${catalog.memberDiscount} off every service, on every car\n- No mobile fee, ever (normally $${catalog.mobileFee}). Mobile runs from ${catalog.mobileSeason}\n- Priority evening and weekend times\n\nTo use them, log in with this email address before you book and your member prices apply automatically:\n${siteOrigin()}/booking?member=1\n\nPaid today: ${money(CLUB_AMOUNT)} including HST. Your membership renews yearly at the same price. You can cancel any time from My account.\n\nQuestions? Reply to this email or call ${PHONE}.\n\nNoble Detailing`,
         "club-welcome-" + checkout.id,
         address,
         required("BOOKING_OWNER_EMAIL"),

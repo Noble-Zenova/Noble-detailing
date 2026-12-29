@@ -53,6 +53,7 @@ Set `BOOKING_PAYMENTS_ENABLED=true` (with `STRIPE_SECRET_KEY` and `SITE_ORIGIN`)
 - Paint Correction uses `/api/quotes`, skips membership/add-ons and does not reserve capacity.
 - `booking/catalog.js` is shared by the browser/server. The server validates choices and recalculates prices.
 - Each car has independent package, size, make/model and add-ons. Two cars receive $20 off each and share one address/date/slot. The $39 mobile fee is waived for two cars and for Royal Club members.
+- Mobile service follows the appointment date: April 15 to November 20 every year (`mobileOn` in `booking/catalog.js`). It applies to bookings, custom times, rescheduling and paint correction quotes. Mobile dates can be booked ahead during winter.
 - Regular detailing size extras remain $19 for trucks and $29 for 7–8-seat SUVs/vans. Ceramic extras: sedan/coupe $0, SUV $59, truck/van $99, boat starting at $599. Final boat price depends on size and is labelled as an estimate.
 - Sedan/coupe seat/carpet treatment counters cap at four each. Other vehicles allow up to eight. Headlight and rim limits remain unchanged.
 - Standard arrivals are at 9:30 AM, noon, 2 PM, 4 PM, and 6 PM daily in the America/Toronto time zone.
