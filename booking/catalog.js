@@ -56,7 +56,11 @@ const NobleCatalog = (() => {
   const prioritySlot = (date, time) => time >= '160000' || [0, 6].includes(new Date(date + 'T12:00:00Z').getUTCDay());
   const daysBetween = (from, to) => Math.round((Date.parse(to + 'T12:00:00Z') - Date.parse(from + 'T12:00:00Z')) / 86400000);
   const guestCanBook = (date, time, today) => !prioritySlot(date, time) || daysBetween(today, date) <= priorityWindowDays;
-  const mobileServiceAvailable = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()) >= '2027-04-15';
+  // Mobile detailing season: appointments from April 15 to November 20, every year.
+  const mobileSeason = 'April 15 to November 20';
+  const mobileOn = date => date.slice(5) >= '04-15' && date.slice(5) <= '11-20';
+  // The given date if it is in season, otherwise the next April 15.
+  const nextMobileDate = date => mobileOn(date) ? date : Number(date.slice(0, 4)) + (date.slice(5) > '11-20' ? 1 : 0) + '-04-15';
   const arrivalTimes = ['0930', '1200', '1400', '1600', '1800'];
   function slots(date) {
     return arrivalTimes.map(arrival => {
@@ -65,7 +69,7 @@ const NobleCatalog = (() => {
       return { id: date + 'T' + time, time, label: `${hour % 12 || 12}:${arrival.slice(2)} ${hour >= 12 ? 'PM' : 'AM'}` };
     });
   }
-  return { packages, vehicles, extras, sizeFee, extraMax, price, slots, slotCapacity, mobileServiceAvailable, taxRate, withTaxCents, priorityWindowDays, prioritySlot, guestCanBook };
+  return { packages, vehicles, extras, sizeFee, extraMax, price, slots, slotCapacity, mobileSeason, mobileOn, nextMobileDate, taxRate, withTaxCents, priorityWindowDays, prioritySlot, guestCanBook };
 })();
 if (typeof module !== 'undefined') module.exports = NobleCatalog;
 else window.NOBLE_CATALOG = NobleCatalog;

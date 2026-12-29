@@ -40,9 +40,12 @@ export function cars(input) {
     return { packageId: item.packageId, vehicleType: item.vehicleType, model: text(item.model, 100), addons };
   });
 }
+// The appointment date decides, not the day the customer books.
+export function checkMobileSeason(place, date) {
+  if (place === 'mobile' && !catalog.mobileOn(date)) fail(`Mobile service runs from ${catalog.mobileSeason}. Choose a date in that season, or our shop.`);
+}
 export function location(input, selectedCars) {
   if (!['shop', 'mobile'].includes(input.location)) fail('Choose shop or mobile service.');
-  if (input.location === 'mobile' && !catalog.mobileServiceAvailable()) fail('Mobile service is unavailable until April 15, 2027 due to severe weather. Please choose our shop.');
   if (selectedCars.some(item => item.packageId === 5) && input.location !== 'mobile') fail('Tire swaps require mobile service.');
   if (input.location === 'shop') return { location: 'shop', address: shop };
   const a = input.address || {};
@@ -54,6 +57,7 @@ export function booking(input) {
   const selectedCars = cars(input.vehicles);
   const place = location(input, selectedCars);
   const date = validDate(input.date);
+  checkMobileSeason(place.location, date);
   let slot;
   if (input.customTime) {
     if (!/^(?:0[8-9]|1\d|2[01]):[0-5]\d$/.test(input.customTime)) fail('Choose a custom time between 8 AM and 10 PM.');
@@ -77,6 +81,7 @@ export function quote(input) {
   if (!['shop', 'mobile'].includes(input.location)) fail('Choose shop or mobile service.');
   result.location = input.location;
   result.address = input.location === 'mobile' ? text(input.address, 300) : shop;
+  checkMobileSeason(input.location, result.date);
   return result;
 }
 // One atomic slot record holds all reservations. Retries reuse their reservation.

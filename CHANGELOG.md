@@ -1,3 +1,11 @@
+# Booking form follows the mobile season — 29 December 2026
+
+1. Mobile can only be booked for appointments from April 15 to November 20, every year. Before, it opened on April 15, 2027 and never closed.
+2. The same rule applies to custom times, moving a booking, and paint correction quotes.
+3. Customers can book a mobile date ahead of the season. In winter the form starts on the shop.
+
+Not changed: prices, the $29 mobile fee, and shop bookings.
+
 # Facebook tracking and mobile season — 28 December 2026
 
 1. Meta Pixel removed from the website code, because Netlify already adds the same pixel (1655673162287217) to every page and visits were counted twice. **Keep the Netlify snippet: it is now the only copy.**
