@@ -2,32 +2,26 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://noble-detailing.ca/</loc>
-    <lastmod>2026-12-28</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>1.0</priority>
+    <lastmod>2026-12-29</lastmod>
   </url>
   <url>
-    <loc>https://noble-detailing.ca/booking.html</loc>
-    <lastmod>2026-12-28</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.9</priority>
+    <loc>https://noble-detailing.ca/services</loc>
+    <lastmod>2026-12-29</lastmod>
   </url>
   <url>
-    <loc>https://noble-detailing.ca/about.html</loc>
-    <lastmod>2026-12-28</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
+    <loc>https://noble-detailing.ca/booking</loc>
+    <lastmod>2026-12-29</lastmod>
   </url>
   <url>
-    <loc>https://noble-detailing.ca/contact.html</loc>
-    <lastmod>2026-12-28</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
+    <loc>https://noble-detailing.ca/about</loc>
+    <lastmod>2026-12-29</lastmod>
+  </url>
+  <url>
+    <loc>https://noble-detailing.ca/contact</loc>
+    <lastmod>2026-12-29</lastmod>
   </url>
   <url>
     <loc>https://noble-detailing.ca/royal-club</loc>
     <lastmod>2026-12-29</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
   </url>
 </urlset>
