@@ -4,7 +4,7 @@ const root = path.resolve(import.meta.dirname, '..');
 const output = path.join(root, 'dist');
 await mkdir(output, { recursive: true });
 // Copy only public files. Secrets, functions, dependencies and tests stay out.
-for (const name of ['index.html', 'about.html', 'contact.html', 'services.html', 'booking.html', 'royal-club.html', 'sitemap.xml', 'robots.txt', 'car.mp4']) {
+for (const name of ['index.html', 'about.html', 'contact.html', 'services.html', 'booking.html', 'royal-club.html', 'car-detailing-cost-ottawa.html', 'sitemap.xml', 'robots.txt', 'car.mp4']) {
   await copyFile(path.join(root, name), path.join(output, name));
 }
 for (const name of ['assets', 'css', 'js', 'booking']) {

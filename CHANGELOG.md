@@ -1,3 +1,11 @@
+# Article: what car detailing costs in Ottawa — 30 December 2026
+
+1. New page `/car-detailing-cost-ottawa`: our prices by vehicle size, extras, totals with HST, and the range other Ottawa detailers publish (read on 30 December 2026, rivals not named).
+2. Linked from the home page questions and the services page, and added to the sitemap.
+3. When a price changes in `booking/catalog.js`, change this page too. A test fails if they differ.
+
+Not changed: prices, the booking form, the menu.
+
 # Google search improvements — 29 December 2026
 
 1. **/services is back as a real page.** The redirect in netlify.toml never worked on the live site, so the old page stayed open with outdated prices ($159 interior, plus $79 and $120 exterior packages the booking form no longer has). Google already lists /services, so it now shows every package, price and add-on from `booking/catalog.js`. A test fails if the two ever differ.
