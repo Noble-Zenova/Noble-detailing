@@ -41,3 +41,19 @@
 @media (max-width: 760px) {
   .svc, .svc-area, .svc-addons { grid-template-columns: 1fr; }
 }
+
+/* Guides and articles (car-detailing-cost-ottawa.html) */
+.guide .svc-block { max-width: 960px; }
+.guide .svc-block.svc-faq { max-width: 960px; }
+.svc-page .guide-date { font-size: 0.85rem; color: var(--text-muted); }
+.guide .svc-table { margin-top: 1.2rem; }
+.guide .guide-compare table { min-width: 0; }
+.guide-list { margin: 0 0 1.2rem; padding-left: 1.1rem; list-style: disc; }
+.guide-list li { margin-bottom: 0.7rem; }
+.guide-list strong { color: #ffffff; font-weight: 600; }
+.guide-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; }
+.svc-page .guide-pair img { aspect-ratio: 3 / 4; }
+.guide-totals { margin-top: 1rem; }
+.guide-quote { margin: 1.5rem 0 0; padding-left: 1rem; border-left: 2px solid var(--border-gold); color: var(--text-secondary); line-height: 1.6; }
+.guide-quote cite { display: block; margin-top: 0.5rem; font-style: normal; font-size: 0.85rem; color: var(--text-muted); }
+.guide-list a { color: var(--accent-gold); text-decoration: underline; text-underline-offset: 3px; }
