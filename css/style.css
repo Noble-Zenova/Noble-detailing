@@ -635,15 +635,15 @@ main > .section-space:first-of-type {
 .showcase-stage-clean {
   position: relative;
   width: 100%;
-  max-width: 900px;
+  max-width: 1100px;
   margin: 0 auto;
   border-radius: var(--radius-lg);
+  overflow: hidden;
   border: 1px solid var(--border-hairline);
   background: var(--bg-surface);
 }
 
 .showcase-stage-clean img {
-  border-radius: inherit;
   width: 100%;
   height: auto;
   object-fit: cover;
@@ -678,10 +678,10 @@ main > .section-space:first-of-type {
   bottom: -12px;
 }
 
-.hotspot-clean-1 { top: 51%; left: 27%; }
-.hotspot-clean-2 { top: 25%; left: 53%; }
-.hotspot-clean-3 { top: 40%; left: 78%; }
-.hotspot-clean-4 { top: 76%; left: 41%; }
+.hotspot-clean-1 { top: 48%; left: 32%; }
+.hotspot-clean-2 { top: 42%; left: 56%; }
+.hotspot-clean-3 { top: 62%; left: 75%; }
+.hotspot-clean-4 { top: 66%; left: 47%; }
 
 .hotspot-ring {
   width: 28px;
