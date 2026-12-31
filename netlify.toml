@@ -10,12 +10,6 @@
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "strict-origin-when-cross-origin"
 
-# Pictures and video rarely change: let returning visitors reuse them for a week.
-[[headers]]
-  for = "/assets/*"
-  [headers.values]
-    Cache-Control = "public, max-age=604800"
-
 [functions]
   directory = "netlify/functions"
   node_bundler = "esbuild"

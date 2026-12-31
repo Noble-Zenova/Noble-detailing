@@ -1,3 +1,14 @@
+# Faster pictures, site icon and a not found page — 31 December 2026
+
+1. Pages now use smaller WebP copies of the pictures. The original `.jpg` and `.png` files stay for Google and link previews.
+2. **Netlify ignores new rules in netlify.toml.** Its deploy check reports "2 redirect rules, 1 header rule" whatever the file holds, which matches the file as it was on 25 November. New header rules therefore go in `_headers`, which the build copies to dist/. The one week picture cache moved there. When you replace a picture, give it a new file name.
+3. The crown icon is now a real file (`favicon.ico`, `favicon.svg`, `apple-touch-icon.png`), so Google can show it next to our results.
+4. New `404.html` for wrong addresses, with links to booking and prices.
+5. Every page's footer links to the interior page and the cost article.
+6. Tests check that every file a page uses is published and that no picture on a page is over 150 KB.
+
+Not changed: prices, the booking form, the menu, titles and descriptions.
+
 # Interior detailing page — 31 December 2026
 
 1. New page `/interior-car-detailing`: what is included, prices by vehicle size, salt stains, pet hair, extras, real photos, reviews and questions.
