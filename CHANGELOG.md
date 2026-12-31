@@ -1,3 +1,12 @@
+# Clearer facts for AI assistants — 31 December 2026
+
+1. New `/llms.txt`: a plain summary of the shop (address, hours, areas, services, pages). It holds no prices, so it only changes when hours, areas or services change.
+2. The home page and services page say the rating comes from more than 140 Google reviews, with a link to the Google listing. Services also shows the opening hours.
+3. The ceramic question on the home page now says the same as the rest of the site: CarPro CQuartz UK 4.0, 3 to 5 years.
+4. The business data on the home page links to the Google listing.
+
+Not changed: prices, the booking form, the menu, titles and descriptions.
+
 # Guide: removing salt stains from car carpet — 31 December 2026
 
 1. New page `/remove-salt-stains-car-carpet`: when to do it yourself and when not, steps, what to avoid, prevention, our real before and after photos, and the price of an interior detail.

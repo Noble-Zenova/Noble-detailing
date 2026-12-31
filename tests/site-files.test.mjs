@@ -42,3 +42,14 @@ test('the not found page works at any address and stays out of Google', async ()
   assert.doesNotMatch(html, /index, follow/);
   assert.doesNotMatch(await read('sitemap.xml'), /404/);
 });
+
+test('llms.txt is published, its pages exist and its facts match the site', async () => {
+  const text = await read('llms.txt');
+  for (const [, slug] of text.matchAll(/\(https:\/\/noble-detailing\.ca\/([^)]*)\)/g)) {
+    await assert.doesNotReject(stat(path.join(dist, `${slug}.html`)), slug);
+  }
+  const contact = await read('contact.html');
+  for (const fact of ['9:30 AM to 7:00 PM', '10:00 AM to 6:00 PM', '138 Wescar Lane, Unit 2', '613']) {
+    assert.ok(text.includes(fact) && contact.includes(fact), fact);
+  }
+});
