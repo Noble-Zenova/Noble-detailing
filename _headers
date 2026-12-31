@@ -1,0 +1,5 @@
+# Netlify reads this file from dist/ (scripts/build.mjs copies it).
+# Pictures and video rarely change: let returning visitors reuse them for a week.
+# When you replace a picture, give it a new file name.
+/assets/*
+  Cache-Control: public, max-age=604800
