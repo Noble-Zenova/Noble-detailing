@@ -71,3 +71,9 @@
   .interior .svc-table th, .interior .svc-table td { padding: 0.75rem 0.55rem; font-size: 0.85rem; }
   .guide-salt { grid-template-columns: 1fr; }
 }
+
+/* Salt stain guide (remove-salt-stains-car-carpet.html) */
+.guide-steps { margin-top: 1rem; padding-left: 1.4rem; list-style: decimal; }
+.guide-steps li::marker { color: var(--accent-gold); font-weight: 600; }
+.svc-page #avoid figure img { aspect-ratio: 1; }
+.svc-page #shop figure img { aspect-ratio: 1266 / 1146; }
