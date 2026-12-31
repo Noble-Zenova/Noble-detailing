@@ -1,3 +1,13 @@
+# Interior detailing page — 31 December 2026
+
+1. New page `/interior-car-detailing`: what is included, prices by vehicle size, salt stains, pet hair, extras, real photos, reviews and questions.
+2. Linked from the home page, the services page and the cost article, and added to the sitemap.
+3. The crossed-out $699 ceramic price is gone from the home page (package card and calculator), as the owner asked. Ceramic is still $299.
+4. Photos on the new page are smaller WebP copies (`-800.webp`) so it loads faster on a phone.
+5. When a price changes in `booking/catalog.js`, change this page too. A test fails if they differ.
+
+Not changed: prices, the booking form, the menu.
+
 # Article: what car detailing costs in Ottawa — 30 December 2026
 
 1. New page `/car-detailing-cost-ottawa`: our prices by vehicle size, extras, totals with HST, and the range other Ottawa detailers publish (read on 30 December 2026, rivals not named).

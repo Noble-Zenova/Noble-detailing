@@ -57,3 +57,17 @@
 .guide-quote { margin: 1.5rem 0 0; padding-left: 1rem; border-left: 2px solid var(--border-gold); color: var(--text-secondary); line-height: 1.6; }
 .guide-quote cite { display: block; margin-top: 0.5rem; font-style: normal; font-size: 0.85rem; color: var(--text-muted); }
 .guide-list a { color: var(--accent-gold); text-decoration: underline; text-underline-offset: 3px; }
+
+/* Interior detailing page (interior-car-detailing.html) */
+.svc-more { margin-bottom: 1.5rem; }
+.interior h3 { margin: 1.5rem 0 0.5rem; color: #ffffff; font-size: 1.1rem; font-weight: 600; }
+.svc-page .guide-salt { margin: 1.4rem 0; }
+.svc-page .guide-salt img { aspect-ratio: 1266 / 1146; object-position: top; }
+.interior p + .guide-list { margin-top: 0.8rem; }
+.interior-gallery { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.8rem; }
+.svc-page .interior-gallery img { aspect-ratio: 3 / 4; }
+@media (max-width: 760px) {
+  .interior-gallery { grid-template-columns: 1fr 1fr; }
+  .interior .svc-table th, .interior .svc-table td { padding: 0.75rem 0.55rem; font-size: 0.85rem; }
+  .guide-salt { grid-template-columns: 1fr; }
+}
