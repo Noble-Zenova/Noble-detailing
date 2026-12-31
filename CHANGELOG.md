@@ -1,3 +1,11 @@
+# Guide: removing salt stains from car carpet — 31 December 2026
+
+1. New page `/remove-salt-stains-car-carpet`: when to do it yourself and when not, steps, what to avoid, prevention, our real before and after photos, and the price of an interior detail.
+2. Linked from the home page questions, services, the interior page and the cost article, and added to the sitemap.
+3. When an interior price changes in `booking/catalog.js`, change this page too. A test fails if they differ.
+
+Not changed: prices, the booking form, the menu.
+
 # Faster pictures, site icon and a not found page — 31 December 2026
 
 1. Pages now use smaller WebP copies of the pictures. The original `.jpg` and `.png` files stay for Google and link previews.
