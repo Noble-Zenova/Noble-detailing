@@ -1,3 +1,12 @@
+# Monthly check: About and Contact pages — 1 January 2027
+
+1. Contact has a new "How to find our shop" part (real photo of our garage door, directions button, reviews link) and a short "Before you come" list. Shorter intro text.
+2. About links to each service, shows a real photo from the shop and links the 5.0 rating to Google. The ceramic step now names CarPro CQuartz UK 4.0, like the rest of the site. "4-phase" is now "3-phase", because 3 are shown.
+3. Both pages have business data for Google and headings in the right order.
+4. The footer on every page links to the salt stain guide, and the year is 2027.
+
+Not changed: prices, the booking form, the menu, titles and descriptions.
+
 # Clearer facts for AI assistants — 31 December 2026
 
 1. New `/llms.txt`: a plain summary of the shop (address, hours, areas, services, pages). It holds no prices, so it only changes when hours, areas or services change.
