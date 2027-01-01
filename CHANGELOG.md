@@ -1,3 +1,7 @@
+# About page: where our products come from — 1 January 2027
+
+The About page now says our cleaning products come from Canada, the United States and Germany (corrected by the owner). It said Germany and Japan.
+
 # Monthly check: About and Contact pages — 1 January 2027
 
 1. Contact has a new "How to find our shop" part (real photo of our garage door, directions button, reviews link) and a short "Before you come" list. Shorter intro text.
