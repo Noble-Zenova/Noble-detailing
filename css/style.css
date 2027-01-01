@@ -1295,7 +1295,7 @@ main > .section-space:first-of-type {
   object-fit: cover;
 }
 
-.story-text h3 {
+.story-text h2 {
   font-size: clamp(1.3rem, 3.5vw, 1.6rem);
   margin-bottom: 1.2rem;
   color: #ffffff;
@@ -1321,7 +1321,7 @@ main > .section-space:first-of-type {
   padding: clamp(1.4rem, 3vw, 2.2rem);
 }
 
-.pillar-card h4 {
+.pillar-card h3 {
   font-size: 1.1rem;
   color: #ffffff;
   margin-bottom: 0.6rem;
@@ -1382,7 +1382,7 @@ main > .section-space:first-of-type {
   stroke: var(--accent-gold);
 }
 
-.channel-content h4 {
+.channel-content h3 {
   font-size: 0.95rem;
   color: #ffffff;
   margin-bottom: 0.2rem;
